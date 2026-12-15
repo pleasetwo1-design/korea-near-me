@@ -314,8 +314,9 @@
     const showCall = p.p && p.cat.id !== "wifi" && p.cat.id !== "toilet";
     const google = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`;
     const kakao = `https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lon}`;
-    const gu = (p.a || "").split(" ").slice(0, 2).join(" ");
-    const naver = `https://map.naver.com/p/search/${encodeURIComponent((gu ? gu + " " : "") + p.n)}`;
+    // 네이버는 작은 업소 이름은 못 찾는 경우가 많아, 도로명 주소(층·호수·괄호 뺀 것)로 검색
+    const roadAddr = (p.a || "").split(",")[0].replace(/\(.*?\)/g, "").replace(/\s+\d+층.*$/, "").trim();
+    const naver = `https://map.naver.com/p/search/${encodeURIComponent(roadAddr || p.n)}`;
     document.getElementById("detailCard").innerHTML = `
       <span class="badge" style="background:${p.cat.hex}">${esc(typeLabel(p))}</span>
       <h2>${esc(title(p))}</h2>
