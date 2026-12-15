@@ -46,17 +46,22 @@ SOURCES = {
     "clinic": ("clinics", "tm"),
     "hospital": ("hospitals", "tm"),
     "pharmacy": ("pharmacies", "tm"),
-    "restaurant": ("tourist_restaurants", "tm"),
     "homestay": ("foreigner_city_homestays", "tm"),
     "hanok": ("hanok_experience", "tm"),
 }
 
 # 앱 지도에 보이는 분류 (여러 원본을 하나로 합치기도 함)
+# 선택 항목: 실패해도 나머지는 저장 (파일 이름 후보를 차례로 시도)
+OPTIONAL = {
+    "food": (["model_restaurant_info", "model_restaurants", "exemplary_restaurant_info",
+              "good_restaurant_info", "model_restaurant"], "tm"),
+}
+
 LAYERS = {
     "wifi": ["wifi"],
     "medical": ["clinic", "hospital"],
     "pharmacy": ["pharmacy"],
-    "restaurant": ["restaurant"],
+    "food": ["food"],
     "stay": ["homestay", "hanok"],
 }
 
@@ -74,7 +79,7 @@ def log(msg):
     print(msg, flush=True)
 
 
-def download(name, tries=4):
+def download(name, tries=3):
     url = BASE.format(name)
     last = None
     for i in range(tries):
@@ -83,7 +88,7 @@ def download(name, tries=4):
                 "User-Agent": "Mozilla/5.0 (KoreaNearMe data bot)",
                 "Referer": f"https://file.localdata.go.kr/file/{name}/info",
             })
-            with urllib.request.urlopen(req, timeout=300) as r:
+            with urllib.request.urlopen(req, timeout=120) as r:
                 raw = r.read()
             if raw[:15].lower().startswith(b"<!doctype") or raw[:5].lower() == b"<html":
                 raise RuntimeError("CSV 대신 웹페이지가 왔습니다")
@@ -91,7 +96,7 @@ def download(name, tries=4):
         except Exception as e:  # noqa: BLE001
             last = e
             log(f"  {name}: 다운로드 실패 {i + 1}회 ({e}) - 잠시 후 재시도")
-            time.sleep(10 * (i + 1))
+            time.sleep(15 * (i + 1))
     raise RuntimeError(f"{name} 다운로드 최종 실패: {last}")
 
 
@@ -170,15 +175,16 @@ def short_addr(row):
 
 def parse(kind, text):
     """CSV 텍스트 → 장소 목록. 각 장소: dict(lat, lon, n, r, a, p, x)"""
-    _, coord = SOURCES[kind]
+    _, coord = SOURCES.get(kind) or OPTIONAL[kind]
     reader = csv.DictReader(io.StringIO(text))
     out = []
     for row in reader:
         if coord == "tm":
             # 영업 중(영업상태코드 01)만
-            if (row.get("영업상태코드") or "").strip() != "01":
+            if "영업상태코드" in row and (row.get("영업상태코드") or "").strip() != "01":
                 continue
-            x, y = fnum(row.get("좌표정보(X)")), fnum(row.get("좌표정보(Y)"))
+            x = fnum(row.get("좌표정보(X)") or row.get("좌표정보X(EPSG5174)") or row.get("X좌표"))
+            y = fnum(row.get("좌표정보(Y)") or row.get("좌표정보Y(EPSG5174)") or row.get("Y좌표"))
             if x is None or y is None:
                 continue
             lon, lat = TM.transform(x, y)
@@ -189,7 +195,14 @@ def parse(kind, text):
         if not in_korea(lat, lon):
             continue
 
-        if kind == "wifi":
+        if kind == "food":
+            if any((row.get(k) or "").strip() for k in ("지정취소일자", "취소일자")):
+                continue
+            name = (row.get("업소명") or row.get("사업장명") or "").strip()
+            item = {"n": name, "a": short_addr(row), "p": phone(row.get("전화번호") or row.get("소재지전화"), short_addr(row)),
+                    "x": {"f": (row.get("음식의유형") or row.get("업태명") or row.get("업태구분명") or "").strip(),
+                          "m": (row.get("주된음식종류") or row.get("주된음식") or row.get("주메뉴") or "").strip()[:60]}}
+        elif kind == "wifi":
             name = (row.get("설치장소명") or "").strip()
             item = {
                 "n": name, "a": short_addr(row),
@@ -270,9 +283,14 @@ def tile_key(lat, lon):
 
 
 def write_layers(places):
-    if os.path.isdir(OUT):
-        shutil.rmtree(OUT)
-    os.makedirs(OUT)
+    # 장소 분류 폴더만 새로 만든다 (축제·행사 파일 등 다른 파일은 그대로 둠)
+    os.makedirs(OUT, exist_ok=True)
+    for layer, kinds in LAYERS.items():
+        if not any(k in places for k in kinds):
+            continue  # 이번에 못 받은 분류는 이전 파일 그대로
+        d = os.path.join(OUT, layer)
+        if os.path.isdir(d):
+            shutil.rmtree(d)
     meta = {
         "updated": datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
         "tile": TILE, "layers": {}, "depts": [],
@@ -293,6 +311,8 @@ def write_layers(places):
         return x
 
     for layer, kinds in LAYERS.items():
+        if not any(k in places for k in kinds):
+            continue
         tiles = defaultdict(list)
         count = 0
         for k in kinds:
@@ -308,6 +328,15 @@ def write_layers(places):
                 json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
         meta["layers"][layer] = {"count": count, "tiles": sorted(tiles)}
         log(f"  {layer}: {count:,}곳, 타일 {len(tiles)}개")
+    old = os.path.join(OUT, "meta.json")
+    if os.path.exists(old):
+        try:
+            prev = json.load(open(old, encoding="utf-8"))
+            for k, v in prev.get("layers", {}).items():
+                if k not in meta["layers"]:
+                    meta["layers"][k] = v  # 다른 스크립트가 만든 분류(화장실 등)는 유지
+        except Exception:  # noqa: BLE001
+            pass
     with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
     return meta
@@ -339,6 +368,35 @@ def main():
         except Exception as e:  # noqa: BLE001
             log(f"  !! 실패: {e}")
             failed.append(kind)
+            if not args.local:
+                log("사이트가 응답하지 않아 나머지는 건너뜁니다.")
+                break
+
+    if not failed:
+        for kind, (names, _) in OPTIONAL.items():
+            log(f"[{kind}] (선택)")
+            for nm in names:
+                try:
+                    if args.local:
+                        p = os.path.join(args.local, f"{kind}.csv")
+                        if not os.path.exists(p):
+                            break
+                        raw = open(p, "rb").read()
+                    else:
+                        raw = download(nm, tries=1)
+                    text = decode(raw)
+                    log("  " + nm + " 열: " + text.split("\n", 1)[0][:300])
+                    items = parse(kind, text)
+                    if len(items) < 50 and not args.local:
+                        raise RuntimeError(f"{len(items)}곳뿐")
+                    places[kind] = items
+                    log(f"  {len(items):,}곳")
+                    break
+                except Exception as e:  # noqa: BLE001
+                    log(f"  {nm}: {e}")
+            if kind not in places:
+                prev = os.path.join(OUT, kind)
+                log("  받지 못함 - 이전 데이터가 있으면 유지")
 
     if not places:
         log("받은 데이터가 하나도 없어 기존 데이터를 그대로 둡니다.")

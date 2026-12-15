@@ -15,15 +15,17 @@ concurrency:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install pyproj korean-romanizer
-      - name: 데이터 받기·변환
-        run: python scripts/build_data.py
+      - name: 장소 데이터 받기·변환
+        run: python scripts/build_data.py || echo "장소 데이터 받기 실패 - 기존 데이터 유지"
+      - name: 축제·행사·화장실 받기
+        run: python scripts/build_std.py
       - name: 바뀐 데이터 저장
         run: |
           git config user.name "korea-near-me-bot"

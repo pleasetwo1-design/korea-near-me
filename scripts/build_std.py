@@ -1,0 +1,218 @@
+#!/usr/bin/env python3
+"""Korea Near Me - 표준데이터 수집 (축제·행사 + 공중화장실)
+
+공공데이터포털 표준데이터(인증키 불필요)에서
+  - 전국문화축제표준데이터 (15013104)
+  - 전국공연행사정보표준데이터 (15013106)
+를 받아, 오늘 진행 중이거나 앞으로 90일 안에 시작하는 것만 data/events.json 으로 저장한다.
+실패하면 기존 파일을 그대로 둔다.
+"""
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+from datetime import date, datetime, timedelta, timezone
+
+OUT = os.path.join(os.path.dirname(__file__), "..", "data", "events.json")
+BASE = "https://www.data.go.kr"
+DAYS_AHEAD = 90
+KST = timezone(timedelta(hours=9))
+
+SOURCES = {
+    "festival": {"pk": "15013104", "name": "FSTVL_NM", "place": "OPAR", "start": "FSTVL_START_DATE",
+                 "end": "FSTVL_END_DATE", "desc": "FSTVL_CO"},
+    "event": {"pk": "15013106", "name": None, "place": None, "start": None, "end": None, "desc": None},
+}
+
+
+def log(m):
+    print(m, flush=True)
+
+
+def get_json(path, pk, tries=4):
+    url = BASE + path
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "Mozilla/5.0 (KoreaNearMe data bot)",
+                "Referer": f"{BASE}/data/{pk}/standard.do",
+                "X-Requested-With": "XMLHttpRequest",
+                "Accept": "application/json",
+            })
+            with urllib.request.urlopen(req, timeout=180) as r:
+                raw = r.read()
+            return json.loads(raw.decode("utf-8"))
+        except Exception as e:  # noqa: BLE001
+            last = e
+            log(f"  재시도 {i + 1}: {e}")
+            time.sleep(8 * (i + 1))
+    raise RuntimeError(f"받기 실패: {last}")
+
+
+def fetch_std(pk):
+    head = get_json(f"/download/columList.json?pk={pk}&ext=JSON", pk)
+    cols = head["tableVO"]["colNmList"]
+    q = [("colNmList", c) for c in cols] + [
+        ("totalCount", head["totalCount"]), ("svcTableNm", head["tableVO"]["svcTableNm"]),
+        ("perPage", 50000), ("page", 1), ("publicDataPk", pk)]
+    rows = get_json("/download/standard.json?" + urllib.parse.urlencode(q), pk)
+    if not isinstance(rows, list) or not rows:
+        raise RuntimeError("빈 응답")
+    log(f"  {len(rows):,}건 (전체 {head['totalCount']:,})")
+    return rows
+
+
+def pick(row, *keys):
+    for k in keys:
+        v = (row.get(k) or "").strip()
+        if v:
+            return v
+    return ""
+
+
+def pdate(s):
+    s = re.sub(r"[^0-9]", "", s or "")[:8]
+    try:
+        return date(int(s[:4]), int(s[4:6]), int(s[6:8]))
+    except ValueError:
+        return None
+
+
+def ffloat(s):
+    try:
+        return float(s)
+    except (TypeError, ValueError):
+        return None
+
+
+def short(s, n=220):
+    s = re.sub(r"\s+", " ", s or "").strip()
+    return s if len(s) <= n else s[: n - 1] + "…"
+
+
+def phone(s):
+    return re.sub(r"[^0-9-]", "", s or "")[:15]
+
+
+def convert(kind, rows, today):
+    out = []
+    limit = today + timedelta(days=DAYS_AHEAD)
+    for r in rows:
+        if kind == "festival":
+            name, place, desc = pick(r, "FSTVL_NM"), pick(r, "OPAR"), pick(r, "FSTVL_CO")
+            s, e = pdate(r.get("FSTVL_START_DATE")), pdate(r.get("FSTVL_END_DATE"))
+            t1 = t2 = fee = ""
+        else:
+            name, place, desc = pick(r, "EVENT_NM"), pick(r, "OPAR"), pick(r, "EVENT_CO")
+            s, e = pdate(r.get("EVENT_START_DATE")), pdate(r.get("EVENT_END_DATE"))
+            t1, t2 = pick(r, "EVENT_START_TIME"), pick(r, "EVENT_END_TIME")
+            fee = pick(r, "ADMFEE", "CHRGE_INFO")
+        if not name or not s:
+            continue
+        e = e or s
+        if e < today or s > limit:
+            continue
+        lat, lon = ffloat(r.get("LATITUDE")), ffloat(r.get("LONGITUDE"))
+        if lat is None or lon is None or not (33 <= lat <= 38.7 and 124.5 <= lon <= 132):
+            continue
+        out.append([
+            round(lat, 5), round(lon, 5), name, "",
+            pick(r, "RDNMADR", "LNMADR"), phone(r.get("PHONE_NUMBER")),
+            {"k": kind, "s": s.isoformat(), "e": e.isoformat(), "pl": place, "t1": t1, "t2": t2,
+             "fee": short(fee, 80), "url": pick(r, "HOMEPAGE_URL", "ADVANTK_INFO")[:200],
+             "ds": short(desc)},
+        ])
+    return out
+
+
+def build_toilets():
+    """공중화장실: 지도 타일로 저장하고 meta.json 의 layers.toilet 을 갱신. 실패하면 기존 것 유지."""
+    import shutil
+    from collections import defaultdict
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from build_data import TILE, tile_key, roman  # noqa: E402
+    log("[toilet] 15012892")
+    try:
+        rows = fetch_std("15012892")
+    except Exception as e:  # noqa: BLE001
+        log(f"  !! 실패: {e} - 기존 화장실 데이터를 그대로 둡니다.")
+        return
+
+    def num(r, k):
+        try:
+            return int(float(r.get(k) or 0))
+        except ValueError:
+            return 0
+
+    tiles = defaultdict(list)
+    n = 0
+    for r in rows:
+        lat, lon = ffloat(r.get("LATITUDE")), ffloat(r.get("LONGITUDE"))
+        name = pick(r, "TOILET_NM")
+        if not name or lat is None or lon is None or not (33 <= lat <= 38.7 and 124.5 <= lon <= 132):
+            continue
+        x = {"o": short(pick(r, "OPEN_TIME"), 40)}
+        if num(r, "MEN_HANDICAP_TOILET_BOWL_NUMBER") + num(r, "LADIES_HANDICAP_TOILET_BOWL_NUMBER") > 0:
+            x["h"] = 1
+        if pick(r, "DIPERS_EXCHG_POSI"):
+            x["b"] = 1
+        tiles[tile_key(lat, lon)].append(
+            [round(lat, 5), round(lon, 5), name, roman(name), pick(r, "RDNMADR", "LNMADR"),
+             phone(r.get("PHONE_NUMBER")), x])
+        n += 1
+    if n < 1000:
+        log(f"  {n}곳뿐이라 이상함 - 기존 데이터 유지")
+        return
+    d = os.path.join(os.path.dirname(OUT), "toilet")
+    if os.path.isdir(d):
+        shutil.rmtree(d)
+    os.makedirs(d)
+    for k, v in tiles.items():
+        with open(os.path.join(d, k + ".json"), "w", encoding="utf-8") as f:
+            json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
+    mp = os.path.join(os.path.dirname(OUT), "meta.json")
+    meta = json.load(open(mp, encoding="utf-8")) if os.path.exists(mp) else {"tile": TILE, "layers": {}}
+    meta.setdefault("layers", {})["toilet"] = {"count": n, "tiles": sorted(tiles)}
+    with open(mp, "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
+    log(f"  화장실 {n:,}곳, 타일 {len(tiles)}개")
+
+
+def main():
+    build_toilets()
+    today = datetime.now(KST).date()
+    events, ok = [], 0
+    for kind, cfg in SOURCES.items():
+        log(f"[{kind}] {cfg['pk']}")
+        try:
+            rows = fetch_std(cfg["pk"])
+            conv = convert(kind, rows, today)
+            log(f"  오늘~{DAYS_AHEAD}일 안 {len(conv):,}건")
+            events.extend(conv)
+            ok += 1
+        except Exception as e:  # noqa: BLE001
+            log(f"  !! 실패: {e}")
+    if ok < len(SOURCES):
+        log("일부 실패 - 기존 축제·행사 파일을 그대로 둡니다.")
+        sys.exit(0)
+    # 같은 행사가 여러 번 들어간 경우 하나로
+    seen, uniq = set(), []
+    for ev in events:
+        key = (ev[2], ev[6]["s"], round(ev[0], 3), round(ev[1], 3))
+        if key not in seen:
+            seen.add(key)
+            uniq.append(ev)
+    uniq.sort(key=lambda x: x[6]["s"])
+    os.makedirs(os.path.dirname(OUT), exist_ok=True)
+    with open(OUT, "w", encoding="utf-8") as f:
+        json.dump({"updated": datetime.now(KST).strftime("%Y-%m-%d %H:%M KST"), "items": uniq},
+                  f, ensure_ascii=False, separators=(",", ":"))
+    log(f"저장 {len(uniq):,}건")
+
+
+if __name__ == "__main__":
+    main()
