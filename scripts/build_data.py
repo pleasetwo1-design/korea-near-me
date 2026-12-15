@@ -46,6 +46,7 @@ SOURCES = {
     "clinic": ("clinics", "tm"),
     "hospital": ("hospitals", "tm"),
     "pharmacy": ("pharmacies", "tm"),
+    "hotel": ("tourist_accommodations", "tm"),
     "homestay": ("foreigner_city_homestays", "tm"),
     "hanok": ("hanok_experience", "tm"),
 }
@@ -62,7 +63,8 @@ LAYERS = {
     "medical": ["clinic", "hospital"],
     "pharmacy": ["pharmacy"],
     "food": ["food"],
-    "stay": ["homestay", "hanok"],
+    "stay": ["hotel", "hanok"],      # 간판 있는 호텔·호스텔 + 한옥체험
+    "homestay": ["homestay"],        # 가정집 민박 (앱에서 경고와 함께 따로 켜서 봄)
 }
 
 # 의료기관 종류 → 영문 코드 (앱에서 각 언어로 번역)
@@ -221,6 +223,15 @@ def parse(kind, text):
                 item["x"]["d"] = list(dict.fromkeys(names))[:15]
             elif kind == "pharmacy":
                 pass
+            elif kind == "hotel":
+                en = (row.get("영문상호명") or "").strip()
+                if en:
+                    item["en"] = en
+                sub = (row.get("관광숙박업상세명") or "").strip()
+                item["x"]["t"] = "hostel" if "호스텔" in sub else "hotel"
+                rooms = (row.get("객실수") or "").strip()
+                if rooms.isdigit() and int(rooms) > 0:
+                    item["x"]["rm"] = int(rooms)
             elif kind in ("homestay", "hanok", "restaurant"):
                 en = (row.get("영문상호명") or "").strip()
                 if en:

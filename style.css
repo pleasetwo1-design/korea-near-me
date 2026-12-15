@@ -92,3 +92,8 @@ h1 { font-size: 17px; margin: 0; }
 .gnote[hidden] { display: none !important; }
 .gnote button { flex: none; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 0; background: #5c4400; color: #fff; font-weight: 700; cursor: pointer; }
 @media (min-width: 900px) { .gnote { grid-column: 1 / -1; } body { grid-template-rows: auto auto auto 1fr; } .mapwrap, .sheet { grid-row: 4; } }
+
+.stay-box { padding: 4px 16px 10px; }
+.stay-box .btn { width: 100%; }
+.warn { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: #fff1f0; color: #9b1c1c; font-size: 13px; line-height: 1.5; }
+.stay-box[hidden] { display: none !important; }

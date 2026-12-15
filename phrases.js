@@ -3,6 +3,12 @@
 // 순서: en, ja, zh-CN, zh-TW, fr, es, pt, de, ru
 window.PHRASES = [
   {
+    id: "room", icon: "🛏️",
+    title: ["Room for tonight?", "今夜、空室はありますか", "今晚有空房吗", "今晚有空房嗎", "Une chambre pour ce soir ?", "¿Hay habitación esta noche?", "Tem quarto para hoje?", "Zimmer für heute Nacht?", "Есть номер на сегодня?"],
+    ko: "오늘 밤 빈방 있나요?\n1박에 얼마예요?",
+    tr: ["Do you have a room for tonight? How much is one night?", "今夜、空いている部屋はありますか？1泊いくらですか？", "今晚有空房吗？住一晚多少钱？", "今晚有空房嗎？住一晚多少錢？", "Avez-vous une chambre pour ce soir ? Combien coûte une nuit ?", "¿Tiene una habitación para esta noche? ¿Cuánto cuesta la noche?", "Tem um quarto para hoje à noite? Quanto custa a diária?", "Haben Sie ein Zimmer für heute Nacht? Was kostet eine Nacht?", "Есть свободный номер на сегодня? Сколько стоит ночь?"],
+  },
+  {
     id: "waitlist", icon: "📋",
     title: ["Restaurant waiting list", "お店の順番待ち登録", "餐厅排队登记", "餐廳排隊登記", "Liste d'attente au restaurant", "Lista de espera del restaurante", "Lista de espera do restaurante", "Warteliste im Restaurant", "Очередь в ресторан"],
     ko: "한국 휴대폰 번호가 없어요.\n대기 등록을 대신 해 주실 수 있나요?",

@@ -49,6 +49,7 @@
 
   // ---------- 상태 ----------
   let cat = store.get("knm-cat");
+  let stayHome = false; // 숙소에서 가정집 민박까지 볼지
   let meta = null;
   let events = null;
   let me = null;
@@ -203,8 +204,14 @@
     if (cat === "events") {
       rows = await loadEvents();
     } else {
-      const lists = await Promise.all(tilesNear(cat).map((k) => loadTile(cat, k)));
+      // 숙소: 기본은 호텔·한옥, 켜면 가정집 민박 (새 데이터가 오기 전엔 기존 숙소 파일에서 나눠 씀)
+      let layer = cat;
+      if (cat === "stay" && stayHome && meta.layers.homestay) layer = "homestay";
+      const lists = await Promise.all(tilesNear(layer).map((k) => loadTile(layer, k)));
       rows = [].concat(...lists);
+      if (cat === "stay" && layer === "stay") {
+        rows = rows.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
+      }
     }
     if (my !== seq) return;
     const o = origin();
@@ -267,6 +274,13 @@
     document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
     document.getElementById("nearbyCount").textContent = total > top.length ? t("nearest").replace("{n}", top.length) : "";
     const ul = document.getElementById("list");
+    const box = document.getElementById("stayBox");
+    if (cat === "stay") {
+      box.hidden = false;
+      box.innerHTML = `<button class="btn" type="button" id="stayToggle">${stayHome ? "🏨 " + esc(t("stay_hotels")) : "🏘️ " + esc(t("stay_home_show"))}</button>
+        ${stayHome ? `<div class="warn">⚠️ ${esc(t("homestay_warn"))}</div>` : ""}`;
+      document.getElementById("stayToggle").onclick = () => { stayHome = !stayHome; refresh(); };
+    } else box.hidden = true;
     const minZoom = cat === "events" ? EVENT_ZOOM : TILE_ZOOM;
     if (map.getZoom() < minZoom) { ul.innerHTML = `<li class="empty">${esc(t("zoom_in"))}</li>`; return; }
     if (!top.length) { ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : "no_results"))}</li>`; return; }
@@ -302,6 +316,10 @@
     } else if (p.cat.id === "medical" && x.d && x.d.length) {
       const names = x.d.map((d) => (typeof d === "number" ? (meta.depts || [])[d] : d)).filter(Boolean);
       extra += row(t("departments"), `<div class="tags">${names.map((d) => `<span>${esc(dept(d))}</span>`).join("")}</div>`);
+    } else if (p.cat.id === "stay") {
+      if (x.t === "homestay") extra += `<div class="warn">⚠️ ${esc(t("homestay_warn"))}</div>`;
+      if (x.rm) extra += row(t("rooms"), String(x.rm));
+      if (!p.p) extra += `<div class="row" style="color:var(--sub)">${esc(t("no_phone"))}</div>`;
     } else if (p.cat.id === "food" && x.m) {
       extra += row(t("menu"), esc(x.m));
     } else if (p.cat.id === "events") {
@@ -320,6 +338,7 @@
     // 네이버는 작은 업소 이름은 못 찾는 경우가 많아, 도로명 주소(층·호수·괄호 뺀 것)로 검색
     const roadAddr = (p.a || "").split(",")[0].replace(/\(.*$/, "").replace(/\s+/g, " ").replace(/\s+\d+층.*$/, "").trim();
     const naver = `https://map.naver.com/p/search/${encodeURIComponent(roadAddr || p.n)}`;
+    const roomSearch = `https://www.google.com/search?q=${encodeURIComponent((p.r && p.r !== p.n ? p.r + " " : "") + p.n + " " + roadAddr)}`;
     document.getElementById("detailCard").innerHTML = `
       <span class="badge" style="background:${p.cat.hex}">${esc(typeLabel(p))}</span>
       <h2>${esc(title(p))}</h2>
@@ -333,6 +352,7 @@
         <a class="btn" href="${naver}" target="_blank" rel="noopener">🧭 Naver Map</a>
         <button class="btn" type="button" id="btnCopy">📋 ${esc(t("copy_ko"))}</button>
         <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
+        ${p.cat.id === "stay" ? `<a class="btn" href="${roomSearch}" target="_blank" rel="noopener">🔎 ${esc(t("check_rooms"))}</a>` : ""}
         ${needTr ? `<a class="btn" href="${trLink(trText)}" target="_blank" rel="noopener">🌐 ${esc(t("translate"))}</a>` : ""}
         ${x.url && /^https?:/.test(x.url) ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">🔗 ${esc(t("website"))}</a>` : ""}
         <button class="btn wide" type="button" id="btnClose">${esc(t("close"))}</button>

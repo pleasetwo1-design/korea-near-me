@@ -308,3 +308,40 @@ window.DEPT = {
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
 })();
+
+// 12/15 추가 4: 숙소 (호텔·한옥 기본 + 가정집 민박 따로)
+(function () {
+  const add = {
+    en: { cat_stay: "Hotels & Hanok", t_hotel: "Hotel", t_hostel: "Hostel", t_homestay: "Homestay (private home)", stay_hotels: "Show hotels & hanok only", stay_home_show: "Also show homestays in private homes",
+      homestay_warn: "This is a registered homestay inside someone's home. There is usually no sign, and it may not accept walk-in guests. Book online or call first if a phone number is listed.",
+      rooms: "Rooms", no_phone: "No phone number in public data.", check_rooms: "Check rooms online" },
+    ja: { cat_stay: "ホテル・韓屋", t_hotel: "ホテル", t_hostel: "ホステル", t_homestay: "民泊（一般住宅）", stay_hotels: "ホテル・韓屋だけ表示", stay_home_show: "一般住宅の民泊も表示",
+      homestay_warn: "一般の住宅の中にある登録民泊です。看板がないことが多く、予約なしでは泊まれない場合があります。ネットで予約するか、電話番号があれば先に電話してください。",
+      rooms: "客室数", no_phone: "公共データに電話番号がありません。", check_rooms: "空室をネットで確認" },
+    "zh-CN": { cat_stay: "酒店·韩屋", t_hotel: "酒店", t_hostel: "青年旅舍", t_homestay: "民宿（普通住宅）", stay_hotels: "只看酒店·韩屋", stay_home_show: "也显示普通住宅里的民宿",
+      homestay_warn: "这是开在普通住宅里的登记民宿。通常没有招牌，没预订可能不接待。请先在网上预订，有电话的话先打电话。",
+      rooms: "客房数", no_phone: "公共数据中没有电话号码。", check_rooms: "在网上查空房" },
+    "zh-TW": { cat_stay: "飯店·韓屋", t_hotel: "飯店", t_hostel: "青年旅館", t_homestay: "民宿（一般住宅）", stay_hotels: "只看飯店·韓屋", stay_home_show: "也顯示一般住宅裡的民宿",
+      homestay_warn: "這是開在一般住宅裡的登記民宿。通常沒有招牌，沒預約可能不接待。請先在網路上預約，有電話的話先打電話。",
+      rooms: "客房數", no_phone: "公共資料中沒有電話號碼。", check_rooms: "上網查空房" },
+    fr: { cat_stay: "Hôtels et hanok", t_hotel: "Hôtel", t_hostel: "Auberge", t_homestay: "Chambre chez l'habitant", stay_hotels: "Afficher seulement hôtels et hanok", stay_home_show: "Afficher aussi les chambres chez l'habitant",
+      homestay_warn: "Logement déclaré dans une maison privée. Souvent sans enseigne, il peut refuser les clients sans réservation. Réservez en ligne ou appelez d'abord si un numéro est indiqué.",
+      rooms: "Chambres", no_phone: "Pas de numéro dans les données publiques.", check_rooms: "Voir les chambres en ligne" },
+    es: { cat_stay: "Hoteles y hanok", t_hotel: "Hotel", t_hostel: "Hostal", t_homestay: "Alojamiento en casa particular", stay_hotels: "Ver solo hoteles y hanok", stay_home_show: "Ver también alojamientos en casas particulares",
+      homestay_warn: "Es un alojamiento registrado dentro de una vivienda. Suele no tener letrero y puede no aceptar huéspedes sin reserva. Reserva en línea o llama primero si hay teléfono.",
+      rooms: "Habitaciones", no_phone: "No hay teléfono en los datos públicos.", check_rooms: "Ver habitaciones en línea" },
+    pt: { cat_stay: "Hotéis e hanok", t_hotel: "Hotel", t_hostel: "Hostel", t_homestay: "Hospedagem em casa particular", stay_hotels: "Mostrar só hotéis e hanok", stay_home_show: "Mostrar também hospedagens em casas",
+      homestay_warn: "É uma hospedagem registrada dentro de uma residência. Normalmente não tem placa e pode não aceitar hóspedes sem reserva. Reserve online ou ligue antes se houver telefone.",
+      rooms: "Quartos", no_phone: "Sem telefone nos dados públicos.", check_rooms: "Ver quartos online" },
+    de: { cat_stay: "Hotels & Hanok", t_hotel: "Hotel", t_hostel: "Hostel", t_homestay: "Privatunterkunft", stay_hotels: "Nur Hotels & Hanok zeigen", stay_home_show: "Auch Privatunterkünfte zeigen",
+      homestay_warn: "Registrierte Unterkunft in einem Privathaus. Meist ohne Schild; ohne Buchung wird man evtl. nicht aufgenommen. Online buchen oder vorher anrufen, falls eine Nummer angegeben ist.",
+      rooms: "Zimmer", no_phone: "Keine Telefonnummer in den öffentlichen Daten.", check_rooms: "Zimmer online prüfen" },
+    ru: { cat_stay: "Отели и ханок", t_hotel: "Отель", t_hostel: "Хостел", t_homestay: "Жильё в частном доме", stay_hotels: "Только отели и ханок", stay_home_show: "Показать и жильё в частных домах",
+      homestay_warn: "Это зарегистрированное жильё в частном доме. Обычно без вывески, без брони могут не принять. Забронируйте онлайн или сначала позвоните, если есть номер.",
+      rooms: "Номеров", no_phone: "В открытых данных нет телефона.", check_rooms: "Проверить номера онлайн" },
+    ko: { cat_stay: "호텔·한옥", t_hotel: "호텔", t_hostel: "호스텔", t_homestay: "외국인관광 민박(가정집)", stay_hotels: "호텔·한옥만 보기", stay_home_show: "가정집 민박도 보기",
+      homestay_warn: "가정집 안에 등록된 민박입니다. 간판이 없는 경우가 많고 예약 없이 찾아가면 받지 않을 수 있습니다. 온라인으로 예약하거나 전화번호가 있으면 먼저 전화하세요.",
+      rooms: "객실 수", no_phone: "공공데이터에 전화번호가 없습니다.", check_rooms: "빈방 온라인 확인" },
+  };
+  for (const l in add) Object.assign(window.I18N[l], add[l]);
+})();
