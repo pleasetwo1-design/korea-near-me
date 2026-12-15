@@ -125,6 +125,7 @@
     renderCats();
     b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
     if (cat === "events" && map.getZoom() > EVENT_VIEW) map.zoomTo(EVENT_VIEW);
+    if (cat !== "events" && map.getZoom() < TILE_ZOOM) map.zoomTo(14);
     refresh();
   });
 
