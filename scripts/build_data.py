@@ -195,6 +195,7 @@ def parse(kind, text):
                 "n": name, "a": short_addr(row),
                 "p": phone(row.get("관리기관전화번호"), short_addr(row)),
                 "x": {"ssid": (row.get("와이파이SSID") or "").strip()},
+                "_g": ((row.get("설치시도명") or "") + " " + (row.get("설치시군구명") or "")).strip(),
             }
         else:
             name = (row.get("사업장명") or "").strip()
@@ -219,6 +220,33 @@ def parse(kind, text):
         item["r"] = item.pop("en", "") or roman(name)
         out.append(item)
     return out
+
+
+def drop_outliers(items, km=25):
+    """원본 좌표가 잘못 들어간 곳(예: 포천 버스정류장이 서울시청에 찍힘)을 뺀다.
+    같은 시·군·구의 중앙 위치에서 너무 멀리 떨어진 곳은 버린다."""
+    import statistics
+    groups = defaultdict(list)
+    for it in items:
+        groups[it.get("_g", "")].append(it)
+    keep, dropped = [], 0
+    for g, arr in groups.items():
+        if not g or len(arr) < 5:
+            keep.extend(arr)
+            continue
+        mlat = statistics.median(i["lat"] for i in arr)
+        mlon = statistics.median(i["lon"] for i in arr)
+        for it in arr:
+            dy = (it["lat"] - mlat) * 111
+            dx = (it["lon"] - mlon) * 88
+            if (dx * dx + dy * dy) ** 0.5 > km:
+                dropped += 1
+            else:
+                keep.append(it)
+    for it in keep:
+        it.pop("_g", None)
+    log(f"  위치 오류로 뺀 곳 {dropped:,}곳")
+    return keep
 
 
 def merge_wifi(items):
@@ -305,7 +333,7 @@ def main():
                 raw = download(name)
             items = parse(kind, decode(raw))
             if kind == "wifi":
-                items = merge_wifi(items)
+                items = merge_wifi(drop_outliers(items))
             places[kind] = items
             log(f"  영업 중 {len(items):,}곳")
         except Exception as e:  # noqa: BLE001
