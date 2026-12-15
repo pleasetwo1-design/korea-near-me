@@ -291,3 +291,20 @@ window.DEPT = {
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
 })();
+
+// 12/15 추가 3: 구글맵 안내 (구글이 도보·자동차 길찾기를 열면 이 문구와 배너를 빼면 됨)
+(function () {
+  const add = {
+    en: { gmap_note: "Tip: In Korea, Google Maps currently shows only public-transit directions — no walking or driving routes. For walking, use Naver Map or Kakao Map (buttons on each place).", ok: "Got it" },
+    ja: { gmap_note: "ヒント：韓国では現在、Googleマップは公共交通の経路案内のみで、徒歩・車のルートは使えません。徒歩はNAVER地図かカカオマップを使ってください（各場所にボタンがあります）。", ok: "わかりました" },
+    "zh-CN": { gmap_note: "提示：目前在韩国，谷歌地图只能查公共交通路线，不能查步行和驾车路线。步行请用 Naver 地图或 Kakao 地图（每个地点都有按钮）。", ok: "知道了" },
+    "zh-TW": { gmap_note: "提示：目前在韓國，Google 地圖只能查大眾運輸路線，不能查步行和開車路線。步行請用 Naver 地圖或 Kakao 地圖（每個地點都有按鈕）。", ok: "知道了" },
+    fr: { gmap_note: "Astuce : en Corée, Google Maps n'affiche actuellement que les itinéraires en transports en commun, pas à pied ni en voiture. À pied, utilisez Naver Map ou Kakao Map (boutons sur chaque lieu).", ok: "Compris" },
+    es: { gmap_note: "Consejo: en Corea, Google Maps actualmente solo da rutas en transporte público, no a pie ni en coche. Para caminar, usa Naver Map o Kakao Map (botones en cada lugar).", ok: "Entendido" },
+    pt: { gmap_note: "Dica: na Coreia, o Google Maps atualmente só mostra rotas de transporte público, não a pé nem de carro. Para caminhar, use o Naver Map ou o Kakao Map (botões em cada local).", ok: "Entendi" },
+    de: { gmap_note: "Tipp: In Korea zeigt Google Maps derzeit nur Routen mit öffentlichen Verkehrsmitteln – keine Fuß- oder Autorouten. Zu Fuß nutzt du Naver Map oder Kakao Map (Buttons bei jedem Ort).", ok: "Verstanden" },
+    ru: { gmap_note: "Совет: в Корее Google Карты сейчас показывают только маршруты на общественном транспорте — без пеших и автомобильных. Для прогулок используйте Naver Map или Kakao Map (кнопки у каждого места).", ok: "Понятно" },
+    ko: { gmap_note: "안내: 한국에서는 현재 구글 지도로 대중교통 길찾기만 되고 도보·자동차 길찾기는 안 됩니다. 걸어갈 때는 네이버 지도나 카카오맵을 쓰세요(장소마다 버튼이 있습니다).", ok: "확인" },
+  };
+  for (const l in add) Object.assign(window.I18N[l], add[l]);
+})();

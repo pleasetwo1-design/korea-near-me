@@ -87,3 +87,8 @@ h1 { font-size: 17px; margin: 0; }
 .phrase-item span:first-child { font-size: 22px; }
 .card .lead { color: var(--sub); font-size: 13px; margin: 4px 0 10px; }
 @media (max-width: 420px) { .brand p { display: none; } }
+
+.gnote { display: flex; gap: 10px; align-items: center; padding: 10px 14px; background: #fff7e0; border-bottom: 1px solid #f0dca0; font-size: 13px; line-height: 1.45; color: #5c4400; }
+.gnote[hidden] { display: none !important; }
+.gnote button { flex: none; min-height: 36px; padding: 6px 12px; border-radius: 8px; border: 0; background: #5c4400; color: #fff; font-weight: 700; cursor: pointer; }
+@media (min-width: 900px) { .gnote { grid-column: 1 / -1; } body { grid-template-rows: auto auto auto 1fr; } .mapwrap, .sheet { grid-row: 4; } }

@@ -96,6 +96,9 @@
     document.getElementById("tagline").textContent = t("tagline");
     document.getElementById("locate").textContent = "◎ " + t("near_me");
     document.getElementById("helpBtn").textContent = "💬 " + t("help_btn");
+    document.getElementById("gnoteText").textContent = t("gmap_note");
+    document.getElementById("gnoteOk").textContent = t("ok");
+    document.getElementById("gnote").hidden = store.get("knm-gnote") === "1";
     document.getElementById("source").textContent = t("source");
     if (meta) document.getElementById("updated").textContent = t("updated") + ": " + meta.updated;
     document.getElementById("lang").innerHTML = LANGS.map(([c, n]) => `<option value="${c}"${c === lang ? " selected" : ""}>${n}</option>`).join("");
@@ -365,6 +368,10 @@
     document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
   }
   document.getElementById("helpBtn").addEventListener("click", openPhrases);
+  document.getElementById("gnoteOk").addEventListener("click", () => {
+    store.set("knm-gnote", "1");
+    document.getElementById("gnote").hidden = true;
+  });
   document.getElementById("phrases").addEventListener("click", (e) => {
     if (e.target.id === "phrases") { document.getElementById("phrases").hidden = true; return; }
     const b = e.target.closest(".phrase-item");
