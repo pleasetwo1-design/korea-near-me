@@ -14,8 +14,9 @@
   ];
   const DEPT_ORDER = ["en", "ja", "zh-CN", "zh-TW", "fr", "es", "pt", "de", "ru"];
   const SEOUL = [37.5665, 126.978];
-  const TILE_ZOOM = 13;   // 이보다 멀리 보면 장소 대신 "확대하세요" 안내
-  const EVENT_ZOOM = 8;   // 축제·행사는 수가 적어 넓게 봐도 표시
+  const TILE_ZOOM = 12.5; // 이보다 멀리 보면 장소 대신 "확대하세요" 안내 (MapLibre 기준)
+  const EVENT_ZOOM = 7;   // 축제·행사는 수가 적어 넓게 봐도 표시
+  const EVENT_VIEW = 11;  // 축제·행사를 고르면 이 정도로 넓게 봄
   const SHOW = 20;        // 지도·목록에 보여 줄 개수
 
   const store = {
@@ -52,15 +53,37 @@
   let events = null;
   let me = null;
   const tileCache = {};
-  const markers = L.layerGroup();
+  let markers = [];
 
-  // ---------- 지도 ----------
-  const map = L.map("map", { zoomControl: true }).setView(SEOUL, 15);
-  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-    maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-  }).addTo(map);
-  markers.addTo(map);
+  // ---------- 지도 (OpenFreeMap 벡터 지도: 지명을 고른 언어로 표시) ----------
+  const map = new maplibregl.Map({
+    container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
+    center: [SEOUL[1], SEOUL[0]], zoom: 14, maxZoom: 18.5, attributionControl: { compact: true },
+  });
+  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
   let meMarker = null;
+  const OSM_LANG = { "zh-CN": ["zh-Hans", "zh"], "zh-TW": ["zh-Hant", "zh"] };
+  function labelExpr() {
+    if (lang === "ko") return ["coalesce", ["get", "name:ko"], ["get", "name"]];
+    const codes = OSM_LANG[lang] || [lang];
+    return ["coalesce", ...codes.map((c) => ["get", "name:" + c]), ["get", "name:en"], ["get", "name_en"], ["get", "name:latin"], ["get", "name"]];
+  }
+  function applyMapLang() {
+    if (!map.isStyleLoaded()) return;
+    for (const l of map.getStyle().layers) {
+      if (l.type === "symbol" && l.layout && l.layout["text-field"]) {
+        try { map.setLayoutProperty(l.id, "text-field", labelExpr()); } catch (e) { /* 무시 */ }
+      }
+    }
+  }
+  map.on("load", applyMapLang);
+  // 위경도 범위 헬퍼
+  function viewBox(pad) {
+    const b = map.getBounds();
+    const dy = (b.getNorth() - b.getSouth()) * pad, dx = (b.getEast() - b.getWest()) * pad;
+    return { s: b.getSouth() - dy, n: b.getNorth() + dy, w: b.getWest() - dx, e: b.getEast() + dx };
+  }
+  const inBox = (bx, lat, lon) => lat >= bx.s && lat <= bx.n && lon >= bx.w && lon <= bx.e;
 
   const catById = (id) => CATS.find((c) => c.id === id);
   function availableCats() {
@@ -72,6 +95,7 @@
     document.documentElement.lang = lang;
     document.getElementById("tagline").textContent = t("tagline");
     document.getElementById("locate").textContent = "◎ " + t("near_me");
+    document.getElementById("helpBtn").textContent = "💬 " + t("help_btn");
     document.getElementById("source").textContent = t("source");
     if (meta) document.getElementById("updated").textContent = t("updated") + ": " + meta.updated;
     document.getElementById("lang").innerHTML = LANGS.map(([c, n]) => `<option value="${c}"${c === lang ? " selected" : ""}>${n}</option>`).join("");
@@ -80,7 +104,8 @@
 
   function renderCats() {
     const cats = availableCats();
-    if (!cats.find((c) => c.id === cat)) cat = cats.length ? cats[0].id : "wifi";
+    if (meta && !cats.find((c) => c.id === cat)) cat = cats[0].id; // 기본: 첫 번째(무료 와이파이)
+    if (!cat) cat = "wifi";
     document.getElementById("cats").innerHTML = cats.map((c) => {
       const on = c.id === cat;
       return `<button class="chip" type="button" role="tab" data-cat="${c.id}" aria-selected="${on}" style="${on ? "background:" + c.hex + ";border-color:" + c.hex : ""}">
@@ -95,7 +120,7 @@
     store.set("knm-cat", cat);
     renderCats();
     b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-    if (cat === "events" && map.getZoom() > 12) map.setZoom(12);
+    if (cat === "events" && map.getZoom() > EVENT_VIEW) map.zoomTo(EVENT_VIEW);
     refresh();
   });
 
@@ -103,6 +128,7 @@
     lang = e.target.value;
     store.set("knm-lang", lang);
     renderText();
+    applyMapLang();
     refresh();
   });
 
@@ -111,11 +137,11 @@
     const L_ = meta && meta.layers[layer];
     if (!L_) return [];
     const size = meta.tile;
-    const b = map.getBounds().pad(0.3);
+    const b = viewBox(0.3);
     const have = new Set(L_.tiles);
     const keys = [];
-    for (let i = Math.floor(b.getSouth() / size); i <= Math.floor(b.getNorth() / size); i++) {
-      for (let j = Math.floor(b.getWest() / size); j <= Math.floor(b.getEast() / size); j++) {
+    for (let i = Math.floor(b.s / size); i <= Math.floor(b.n / size); i++) {
+      for (let j = Math.floor(b.w / size); j <= Math.floor(b.e / size); j++) {
         const k = i + "_" + j;
         if (have.has(k)) keys.push(k);
       }
@@ -152,17 +178,18 @@
   }
   const fmtDist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km");
   const origin = () => {
-    if (me && map.getBounds().contains(me)) return me;
+    if (me && inBox(viewBox(0), me[0], me[1])) return me;
     const c = map.getCenter();
     return [c.lat, c.lng];
   };
+  function clearMarkers() { markers.forEach((m) => m.remove()); markers = []; }
 
   let seq = 0;
   async function refresh() {
     const my = ++seq;
     const c = catById(cat);
     const minZoom = cat === "events" ? EVENT_ZOOM : TILE_ZOOM;
-    markers.clearLayers();
+    clearMarkers();
     if (map.getZoom() < minZoom) {
       hint(t("zoom_in"));
       renderList([], 0);
@@ -178,20 +205,22 @@
     }
     if (my !== seq) return;
     const o = origin();
-    const bounds = map.getBounds().pad(0.15);
+    const bx = viewBox(0.15);
     const all = [];
     for (const r of rows) {
-      if (!bounds.contains([r[0], r[1]])) continue;
+      if (!inBox(bx, r[0], r[1])) continue;
       all.push({ cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x: r[6] || {}, d: distM(o, [r[0], r[1]]) });
     }
     all.sort((a, b) => a.d - b.d);
     const top = all.slice(0, SHOW);
     top.forEach((p, i) => {
-      const icon = L.divIcon({
-        className: "pin", iconSize: [28, 28], iconAnchor: [14, 14],
-        html: `<span style="background:${c.hex}">${i + 1}</span>`,
-      });
-      L.marker([p.lat, p.lon], { icon, keyboard: false, title: p.n }).on("click", () => openDetail(p)).addTo(markers);
+      const el = document.createElement("button");
+      el.type = "button";
+      el.className = "pin";
+      el.title = p.n;
+      el.innerHTML = `<span style="background:${c.hex}">${i + 1}</span>`;
+      el.addEventListener("click", (ev) => { ev.stopPropagation(); openDetail(p); });
+      markers.push(new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
     });
     renderList(top, all.length);
   }
@@ -251,7 +280,7 @@
       li.innerHTML = `<span class="num" style="background:${c.hex}">${i + 1}</span>
         <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${esc(sub)}</div></div>
         <span class="li-dist">${fmtDist(p.d)}</span>`;
-      li.addEventListener("click", () => { map.panTo([p.lat, p.lon]); openDetail(p); });
+      li.addEventListener("click", () => { map.panTo([p.lon, p.lat]); openDetail(p); });
       ul.appendChild(li);
     });
   }
@@ -285,6 +314,8 @@
     const showCall = p.p && p.cat.id !== "wifi" && p.cat.id !== "toilet";
     const google = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`;
     const kakao = `https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lon}`;
+    const gu = (p.a || "").split(" ").slice(0, 2).join(" ");
+    const naver = `https://map.naver.com/p/search/${encodeURIComponent((gu ? gu + " " : "") + p.n)}`;
     document.getElementById("detailCard").innerHTML = `
       <span class="badge" style="background:${p.cat.hex}">${esc(typeLabel(p))}</span>
       <h2>${esc(title(p))}</h2>
@@ -295,6 +326,8 @@
         ${showCall ? `<a class="btn primary" href="tel:${esc(p.p)}">📞 ${esc(t("call"))}</a>` : ""}
         <a class="btn${showCall ? "" : " primary"}" href="${google}" target="_blank" rel="noopener">🧭 Google Maps</a>
         <a class="btn" href="${kakao}" target="_blank" rel="noopener">🧭 Kakao Map</a>
+        <a class="btn" href="${naver}" target="_blank" rel="noopener">🧭 Naver Map</a>
+        <button class="btn" type="button" id="btnCopy">📋 ${esc(t("copy_ko"))}</button>
         <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
         ${needTr ? `<a class="btn" href="${trLink(trText)}" target="_blank" rel="noopener">🌐 ${esc(t("translate"))}</a>` : ""}
         ${x.url && /^https?:/.test(x.url) ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">🔗 ${esc(t("website"))}</a>` : ""}
@@ -303,7 +336,48 @@
     document.getElementById("detail").hidden = false;
     document.getElementById("btnClose").onclick = closeDetail;
     document.getElementById("btnDriver").onclick = () => openDriver(p);
+    document.getElementById("btnCopy").onclick = (ev) => copyText(p.n + "\n" + p.a, ev.currentTarget);
   }
+  function copyText(text, btn) {
+    const done = () => { if (btn) btn.textContent = "✅ " + t("copied"); };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, () => fallbackCopy(text, done));
+    } else fallbackCopy(text, done);
+  }
+  function fallbackCopy(text, done) {
+    const ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) { /* 무시 */ }
+    ta.remove();
+  }
+
+  // ---------- 부탁 카드 ----------
+  const pIdx = () => DEPT_ORDER.indexOf(lang);
+  function openPhrases() {
+    const i = pIdx();
+    document.getElementById("phraseList").innerHTML = `<h2>💬 ${esc(t("help_title"))}</h2>
+      <p class="lead">${esc(t("help_note"))}</p>
+      ${PHRASES.map((ph) => `<button class="phrase-item" type="button" data-ph="${ph.id}"><span>${ph.icon}</span><span>${esc(lang === "ko" ? ph.ko.split("\n")[0] : ph.title[i] || ph.title[0])}</span></button>`).join("")}
+      <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
+    document.getElementById("phrases").hidden = false;
+    document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
+  }
+  document.getElementById("helpBtn").addEventListener("click", openPhrases);
+  document.getElementById("phrases").addEventListener("click", (e) => {
+    if (e.target.id === "phrases") { document.getElementById("phrases").hidden = true; return; }
+    const b = e.target.closest(".phrase-item");
+    if (!b) return;
+    const ph = PHRASES.find((x) => x.id === b.dataset.ph);
+    const i = pIdx();
+    document.getElementById("driverBox").innerHTML = `<div style="font-size:34px">${ph.icon}</div>
+      <div class="addr" style="font-size:26px;font-weight:800;white-space:pre-line">${esc(ph.ko)}</div>
+      ${lang === "ko" ? "" : `<div class="tr" style="font-size:15px;margin-top:14px">${esc(ph.tr[i] || ph.tr[0])}</div>`}
+      <div class="tr">${esc(t("help_show"))}</div>
+      <div class="btns"><button class="btn wide" type="button" id="driverClose">${esc(t("close"))}</button></div>`;
+    document.getElementById("driver").hidden = false;
+    document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; };
+  });
   function closeDetail() { document.getElementById("detail").hidden = true; }
   document.getElementById("detail").addEventListener("click", (e) => { if (e.target.id === "detail") closeDetail(); });
 
@@ -323,8 +397,10 @@
     navigator.geolocation.getCurrentPosition((pos) => {
       me = [pos.coords.latitude, pos.coords.longitude];
       if (meMarker) meMarker.remove();
-      meMarker = L.circleMarker(me, { radius: 8, color: "#fff", weight: 3, fillColor: "#16202e", fillOpacity: 1 }).addTo(map);
-      map.setView(me, cat === "events" ? 12 : 16);
+      const dot = document.createElement("div");
+      dot.className = "me-dot";
+      meMarker = new maplibregl.Marker({ element: dot }).setLngLat([me[1], me[0]]).addTo(map);
+      map.jumpTo({ center: [me[1], me[0]], zoom: cat === "events" ? EVENT_VIEW : 15 });
       hint("");
     }, () => {
       hint(t("loc_denied"));
@@ -340,7 +416,7 @@
   fetch("data/meta.json").then((r) => r.json()).then((m) => {
     meta = m;
     renderText();
-    if (cat === "events") map.setZoom(12);
+    if (cat === "events") map.jumpTo({ zoom: EVENT_VIEW });
     refresh();
     locate();
   }).catch(() => hint("Data loading failed. Please reload."));

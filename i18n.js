@@ -274,3 +274,20 @@ window.DEPT = {
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
 })();
+
+// 12/15 추가 2: 부탁 카드·지도 연결
+(function () {
+  const add = {
+    en: { help_btn: "Ask", help_title: "Show to a Korean", help_note: "Pick a situation. A big Korean sentence appears — show it to staff or someone nearby.", help_show: "👆 Show this screen to a Korean nearby", copy_ko: "Copy Korean name", copied: "Copied" },
+    ja: { help_btn: "頼む", help_title: "韓国人に見せる", help_note: "場面を選ぶと韓国語の文が大きく表示されます。店員や近くの人に見せてください。", help_show: "👆 この画面を近くの韓国人に見せてください", copy_ko: "韓国語名をコピー", copied: "コピーしました" },
+    "zh-CN": { help_btn: "求助", help_title: "给韩国人看", help_note: "选择场景后会显示大号韩语句子，给店员或旁边的人看即可。", help_show: "👆 请把这个画面给附近的韩国人看", copy_ko: "复制韩语名称", copied: "已复制" },
+    "zh-TW": { help_btn: "求助", help_title: "給韓國人看", help_note: "選擇情境後會顯示大字韓文句子，給店員或旁邊的人看即可。", help_show: "👆 請把這個畫面給附近的韓國人看", copy_ko: "複製韓文名稱", copied: "已複製" },
+    fr: { help_btn: "Aide", help_title: "Montrer à un Coréen", help_note: "Choisissez une situation : une phrase en coréen s'affiche en grand. Montrez-la au personnel ou à quelqu'un à côté.", help_show: "👆 Montrez cet écran à un Coréen à proximité", copy_ko: "Copier le nom coréen", copied: "Copié" },
+    es: { help_btn: "Ayuda", help_title: "Mostrar a un coreano", help_note: "Elige una situación y aparecerá una frase grande en coreano. Muéstrala al personal o a alguien cerca.", help_show: "👆 Muestra esta pantalla a un coreano cercano", copy_ko: "Copiar nombre en coreano", copied: "Copiado" },
+    pt: { help_btn: "Ajuda", help_title: "Mostrar a um coreano", help_note: "Escolha uma situação e aparecerá uma frase grande em coreano. Mostre aos funcionários ou a alguém por perto.", help_show: "👆 Mostre esta tela a um coreano por perto", copy_ko: "Copiar nome em coreano", copied: "Copiado" },
+    de: { help_btn: "Hilfe", help_title: "Einem Koreaner zeigen", help_note: "Wähle eine Situation – ein großer koreanischer Satz erscheint. Zeig ihn dem Personal oder jemandem in der Nähe.", help_show: "👆 Zeig diesen Bildschirm einem Koreaner in der Nähe", copy_ko: "Koreanischen Namen kopieren", copied: "Kopiert" },
+    ru: { help_btn: "Помощь", help_title: "Показать корейцу", help_note: "Выберите ситуацию — появится крупная фраза на корейском. Покажите её персоналу или прохожему.", help_show: "👆 Покажите этот экран корейцу рядом", copy_ko: "Копировать название по-корейски", copied: "Скопировано" },
+    ko: { help_btn: "부탁 카드", help_title: "한국인에게 보여주기", help_note: "상황을 고르면 한국어 문장이 크게 나옵니다. (외국인 손님용 화면)", help_show: "", copy_ko: "이름·주소 복사", copied: "복사됨" },
+  };
+  for (const l in add) Object.assign(window.I18N[l], add[l]);
+})();

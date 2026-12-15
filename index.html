@@ -6,7 +6,7 @@
 <title>Korea Near Me — Free Wi-Fi, clinics & pharmacies in Korea</title>
 <meta name="description" content="Find free Wi-Fi, clinics, hospitals and pharmacies near you in Korea. 9 languages.">
 <meta name="theme-color" content="#0f6fff">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -18,7 +18,10 @@
       <p id="tagline"></p>
     </div>
   </div>
-  <select id="lang" aria-label="Language"></select>
+  <div class="top-actions">
+    <button id="helpBtn" class="help-btn" type="button"></button>
+    <select id="lang" aria-label="Language"></select>
+  </div>
 </header>
 
 <nav class="cats" id="cats"></nav>
@@ -42,12 +45,17 @@
   <div class="card" id="detailCard"></div>
 </div>
 
+<div id="phrases" class="detail" hidden role="dialog" aria-modal="true">
+  <div class="card" id="phraseList"></div>
+</div>
+
 <div id="driver" class="driver" hidden role="dialog" aria-modal="true">
   <div class="driver-box" id="driverBox"></div>
 </div>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="i18n.js"></script>
+<script src="phrases.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
