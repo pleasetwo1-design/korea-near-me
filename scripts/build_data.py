@@ -32,7 +32,7 @@ except ImportError:  # 로마자 변환은 없어도 동작
 
 BASE = "https://file.localdata.go.kr/file/download/{}/info"
 OUT = os.path.join(os.path.dirname(__file__), "..", "data")
-TILE = 0.05  # 타일 한 칸 크기(도). 약 5km
+TILE = 0.02  # 타일 한 칸 크기(도). 약 2km
 
 # EPSG:5174 (보정계수 없는 Bessel 중부원점TM) → WGS84
 TM = Transformer.from_crs("EPSG:5174", "EPSG:4326", always_xy=True)
@@ -247,8 +247,23 @@ def write_layers(places):
     os.makedirs(OUT)
     meta = {
         "updated": datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
-        "tile": TILE, "layers": {},
+        "tile": TILE, "layers": {}, "depts": [],
     }
+    # 진료과목 이름은 번호로 바꿔 저장 (파일 크기 절약). 이름 목록은 meta.depts
+    dept_idx = {}
+
+    def enc_x(x):
+        if "d" in x:
+            x = dict(x)
+            out = []
+            for name in x["d"]:
+                if name not in dept_idx:
+                    dept_idx[name] = len(meta["depts"])
+                    meta["depts"].append(name)
+                out.append(dept_idx[name])
+            x["d"] = out
+        return x
+
     for layer, kinds in LAYERS.items():
         tiles = defaultdict(list)
         count = 0
@@ -256,7 +271,7 @@ def write_layers(places):
             for it in places.get(k, []):
                 # 지도용 짧은 배열: [위도, 경도, 이름, 로마자, 주소, 전화, 추가정보]
                 tiles[tile_key(it["lat"], it["lon"])].append(
-                    [it["lat"], it["lon"], it["n"], it["r"], it["a"], it["p"], it["x"]])
+                    [it["lat"], it["lon"], it["n"], it["r"], it["a"], it["p"], enc_x(it["x"])])
                 count += 1
         d = os.path.join(OUT, layer)
         os.makedirs(d)

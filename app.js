@@ -111,7 +111,7 @@
         if (have.has(k)) keys.push(k);
       }
     }
-    return keys.slice(0, 40);
+    return keys.slice(0, 80);
   }
 
   function loadTile(layer, key) {
@@ -206,7 +206,7 @@
       if (x.c) extra += `<div class="row">${x.c} ${esc(t("ap_count"))}</div>`;
     }
     if (p.cat.id === "medical" && x.d && x.d.length) {
-      extra += `<div class="row"><b>${esc(t("departments"))}</b><div class="tags">${x.d.map((d) => `<span>${esc(dept(d))}</span>`).join("")}</div></div>`;
+      extra += `<div class="row"><b>${esc(t("departments"))}</b><div class="tags">${x.d.map((d) => `<span>${esc(dept(typeof d === "number" ? (meta.depts || [])[d] : d))}</span>`).join("")}</div></div>`;
     }
     const showCall = p.p && p.cat.id !== "wifi";
     const kakao = `https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lon}`;
