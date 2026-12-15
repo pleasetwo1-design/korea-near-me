@@ -53,7 +53,14 @@ def get_json(path, pk, tries=4):
     raise RuntimeError(f"받기 실패: {last}")
 
 
+LOCAL = os.environ.get("KNM_LOCAL")  # 한국 인터넷에서 미리 받아 둔 파일 폴더(knm_<pk>.json)
+
+
 def fetch_std(pk):
+    if LOCAL:
+        rows = json.load(open(os.path.join(LOCAL, f"knm_{pk}.json"), encoding="utf-8"))
+        log(f"  (미리 받은 파일) {len(rows):,}건")
+        return rows
     head = get_json(f"/download/columList.json?pk={pk}&ext=JSON", pk)
     cols = head["tableVO"]["colNmList"]
     q = [("colNmList", c) for c in cols] + [
