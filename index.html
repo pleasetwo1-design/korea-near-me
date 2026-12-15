@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Korea Near Me — Free Wi-Fi, clinics & pharmacies in Korea</title>
+<meta name="description" content="Find free Wi-Fi, clinics, hospitals and pharmacies near you in Korea. 9 languages.">
+<meta name="theme-color" content="#0f6fff">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <div class="logo">K</div>
+    <div>
+      <h1>Korea Near Me</h1>
+      <p id="tagline"></p>
+    </div>
+  </div>
+  <select id="lang" aria-label="Language"></select>
+</header>
+
+<nav class="cats" id="cats"></nav>
+
+<main class="mapwrap">
+  <div id="map"></div>
+  <button id="locate" class="locate" type="button"></button>
+  <div id="hint" class="hint" hidden></div>
+</main>
+
+<section class="sheet" id="sheet">
+  <div class="sheet-head"><strong id="nearbyTitle"></strong><span id="nearbyCount"></span></div>
+  <ul id="list"></ul>
+  <footer class="foot"><span id="updated"></span><br><span id="source"></span></footer>
+</section>
+
+<!-- 광고 자리 (7단계에서 연결). 긴급 화면에는 넣지 않음 -->
+<div id="ad-slot" class="ad-slot" hidden></div>
+
+<div id="detail" class="detail" hidden role="dialog" aria-modal="true">
+  <div class="card" id="detailCard"></div>
+</div>
+
+<div id="driver" class="driver" hidden role="dialog" aria-modal="true">
+  <div class="driver-box" id="driverBox"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

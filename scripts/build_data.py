@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""Korea Near Me - 공공데이터 수집·변환 스크립트
+
+지방행정 인허가 데이터(file.localdata.go.kr)에서 인증키 없이 CSV를 받아
+영업 중인 곳만 골라, 좌표를 위도·경도(WGS84)로 바꾸고,
+지도에서 빨리 불러올 수 있도록 작은 타일 파일로 나눠 저장한다.
+
+사용법:
+  python scripts/build_data.py                 # 인터넷에서 받아서 생성
+  python scripts/build_data.py --local DIR     # DIR/<종류>.csv 파일로 생성 (테스트용)
+"""
+import argparse
+import csv
+import io
+import json
+import math
+import os
+import re
+import shutil
+import sys
+import time
+import urllib.request
+from collections import defaultdict
+from datetime import datetime, timezone, timedelta
+
+from pyproj import Transformer
+
+try:
+    from korean_romanizer.romanizer import Romanizer
+except ImportError:  # 로마자 변환은 없어도 동작
+    Romanizer = None
+
+BASE = "https://file.localdata.go.kr/file/download/{}/info"
+OUT = os.path.join(os.path.dirname(__file__), "..", "data")
+TILE = 0.05  # 타일 한 칸 크기(도). 약 5km
+
+# EPSG:5174 (보정계수 없는 Bessel 중부원점TM) → WGS84
+TM = Transformer.from_crs("EPSG:5174", "EPSG:4326", always_xy=True)
+
+# 한국 영역 (이 밖으로 나가는 좌표는 잘못된 값으로 보고 버림)
+LAT_MIN, LAT_MAX, LON_MIN, LON_MAX = 33.0, 38.7, 124.5, 132.0
+
+SOURCES = {
+    # 종류: (파일 이름, 좌표 방식)
+    "wifi": ("free_wifi_info", "wgs84"),
+    "clinic": ("clinics", "tm"),
+    "hospital": ("hospitals", "tm"),
+    "pharmacy": ("pharmacies", "tm"),
+    "restaurant": ("tourist_restaurants", "tm"),
+    "homestay": ("foreigner_city_homestays", "tm"),
+    "hanok": ("hanok_experience", "tm"),
+}
+
+# 앱 지도에 보이는 분류 (여러 원본을 하나로 합치기도 함)
+LAYERS = {
+    "wifi": ["wifi"],
+    "medical": ["clinic", "hospital"],
+    "pharmacy": ["pharmacy"],
+    "restaurant": ["restaurant"],
+    "stay": ["homestay", "hanok"],
+}
+
+# 의료기관 종류 → 영문 코드 (앱에서 각 언어로 번역)
+MED_TYPE = {
+    "의원": "clinic", "치과의원": "dental", "한의원": "kmed",
+    "보건소": "health_center", "보건지소": "health_center", "보건진료소": "health_center",
+    "보건의료원": "health_center", "종합병원": "general_hospital", "상급종합병원": "general_hospital",
+    "병원": "hospital", "치과병원": "dental", "한방병원": "kmed", "요양병원": "care_hospital",
+    "정신병원": "mental_hospital", "조산원": "midwife",
+}
+
+
+def log(msg):
+    print(msg, flush=True)
+
+
+def download(name, tries=4):
+    url = BASE.format(name)
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": "Mozilla/5.0 (KoreaNearMe data bot)",
+                "Referer": f"https://file.localdata.go.kr/file/{name}/info",
+            })
+            with urllib.request.urlopen(req, timeout=300) as r:
+                raw = r.read()
+            if raw[:15].lower().startswith(b"<!doctype") or raw[:5].lower() == b"<html":
+                raise RuntimeError("CSV 대신 웹페이지가 왔습니다")
+            return raw
+        except Exception as e:  # noqa: BLE001
+            last = e
+            log(f"  {name}: 다운로드 실패 {i + 1}회 ({e}) - 잠시 후 재시도")
+            time.sleep(10 * (i + 1))
+    raise RuntimeError(f"{name} 다운로드 최종 실패: {last}")
+
+
+def decode(raw):
+    for enc in ("cp949", "utf-8-sig"):
+        try:
+            return raw.decode(enc)
+        except UnicodeDecodeError:
+            continue
+    return raw.decode("cp949", errors="replace")
+
+
+def fnum(s):
+    try:
+        v = float(str(s).strip())
+        return v if math.isfinite(v) else None
+    except (TypeError, ValueError):
+        return None
+
+
+def in_korea(lat, lon):
+    return LAT_MIN <= lat <= LAT_MAX and LON_MIN <= lon <= LON_MAX
+
+
+SUFFIX = ["치과의원", "치과병원", "한의원", "한방병원", "요양병원", "종합병원", "의원", "병원",
+          "보건소", "보건지소", "보건진료소", "약국"]
+
+
+def roman(name):
+    if not Romanizer or not name:
+        return ""
+    # 괄호 안에 이미 영문이 있으면 그것을 사용
+    m = re.search(r"\(([A-Za-z][A-Za-z0-9 &'.,-]+)\)", name)
+    if m:
+        return m.group(1).strip()
+    try:
+        base = re.sub(r"\(.*?\)", "", name).strip()
+        for suf in SUFFIX:  # 종류 이름은 앱에서 각 언어로 따로 보여줌
+            if base.endswith(suf) and len(base) > len(suf):
+                base = base[: -len(suf)].strip()
+                break
+        r = Romanizer(base).romanize()
+        return r[:1].upper() + r[1:]
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+AREA = [("서울", "02"), ("부산", "051"), ("대구", "053"), ("인천", "032"), ("광주", "062"),
+        ("대전", "042"), ("울산", "052"), ("세종", "044"), ("경기", "031"), ("강원", "033"),
+        ("충청북", "043"), ("충북", "043"), ("충청남", "041"), ("충남", "041"), ("전북", "063"),
+        ("전라북", "063"), ("전남", "061"), ("전라남", "061"), ("경상북", "054"), ("경북", "054"),
+        ("경상남", "055"), ("경남", "055"), ("제주", "064")]
+
+
+def phone(s, addr=""):
+    d = re.sub(r"\D", "", s or "")
+    if len(d) in (7, 8) and not d.startswith("0"):
+        # 지역번호가 빠진 번호 → 주소로 지역번호를 붙임
+        area = next((c for k, c in AREA if addr.startswith(k)), "")
+        if not area:
+            return ""
+        d = area + d
+    if len(d) < 9:
+        return ""
+    if d.startswith("02"):
+        return f"02-{d[2:-4]}-{d[-4:]}"
+    return f"{d[:3]}-{d[3:-4]}-{d[-4:]}"
+
+
+def short_addr(row):
+    a = (row.get("도로명주소") or row.get("소재지도로명주소") or "").strip()
+    if not a:
+        a = (row.get("지번주소") or row.get("소재지지번주소") or "").strip()
+    return re.sub(r"\s+", " ", a)
+
+
+def parse(kind, text):
+    """CSV 텍스트 → 장소 목록. 각 장소: dict(lat, lon, n, r, a, p, x)"""
+    _, coord = SOURCES[kind]
+    reader = csv.DictReader(io.StringIO(text))
+    out = []
+    for row in reader:
+        if coord == "tm":
+            # 영업 중(영업상태코드 01)만
+            if (row.get("영업상태코드") or "").strip() != "01":
+                continue
+            x, y = fnum(row.get("좌표정보(X)")), fnum(row.get("좌표정보(Y)"))
+            if x is None or y is None:
+                continue
+            lon, lat = TM.transform(x, y)
+        else:
+            lat, lon = fnum(row.get("WGS84위도")), fnum(row.get("WGS84경도"))
+            if lat is None or lon is None:
+                continue
+        if not in_korea(lat, lon):
+            continue
+
+        if kind == "wifi":
+            name = (row.get("설치장소명") or "").strip()
+            item = {
+                "n": name, "a": short_addr(row),
+                "p": phone(row.get("관리기관전화번호"), short_addr(row)),
+                "x": {"ssid": (row.get("와이파이SSID") or "").strip()},
+            }
+        else:
+            name = (row.get("사업장명") or "").strip()
+            item = {"n": name, "a": short_addr(row), "p": phone(row.get("전화번호"), short_addr(row)), "x": {}}
+            if kind in ("clinic", "hospital"):
+                t = (row.get("의료기관종별명") or row.get("업태구분명") or "").strip()
+                item["x"]["t"] = MED_TYPE.get(t, "clinic")
+                # 진료과목 이름 (앱에서 각 언어로 번역)
+                names = [n.strip() for n in (row.get("진료과목내용명") or "").split(",") if n.strip()]
+                item["x"]["d"] = list(dict.fromkeys(names))[:15]
+            elif kind == "pharmacy":
+                pass
+            elif kind in ("homestay", "hanok", "restaurant"):
+                en = (row.get("영문상호명") or "").strip()
+                if en:
+                    item["en"] = en
+                if kind != "restaurant":
+                    item["x"]["t"] = kind
+        if not name:
+            continue
+        item["lat"], item["lon"] = round(lat, 5), round(lon, 5)
+        item["r"] = item.pop("en", "") or roman(name)
+        out.append(item)
+    return out
+
+
+def merge_wifi(items):
+    """와이파이는 한 건물에 공유기가 여러 대라 같은 위치를 하나로 묶는다."""
+    groups = {}
+    for it in items:
+        key = (round(it["lat"], 4), round(it["lon"], 4), it["n"])
+        g = groups.get(key)
+        if g:
+            g["x"]["c"] = g["x"].get("c", 1) + 1
+            ssid = it["x"].get("ssid")
+            if ssid and ssid not in g["x"]["ssid"]:
+                g["x"]["ssid"] = (g["x"]["ssid"] + ", " + ssid)[:60]
+        else:
+            groups[key] = it
+    return list(groups.values())
+
+
+def tile_key(lat, lon):
+    return f"{math.floor(lat / TILE)}_{math.floor(lon / TILE)}"
+
+
+def write_layers(places):
+    if os.path.isdir(OUT):
+        shutil.rmtree(OUT)
+    os.makedirs(OUT)
+    meta = {
+        "updated": datetime.now(timezone(timedelta(hours=9))).strftime("%Y-%m-%d %H:%M KST"),
+        "tile": TILE, "layers": {},
+    }
+    for layer, kinds in LAYERS.items():
+        tiles = defaultdict(list)
+        count = 0
+        for k in kinds:
+            for it in places.get(k, []):
+                # 지도용 짧은 배열: [위도, 경도, 이름, 로마자, 주소, 전화, 추가정보]
+                tiles[tile_key(it["lat"], it["lon"])].append(
+                    [it["lat"], it["lon"], it["n"], it["r"], it["a"], it["p"], it["x"]])
+                count += 1
+        d = os.path.join(OUT, layer)
+        os.makedirs(d)
+        for key, rows in tiles.items():
+            with open(os.path.join(d, key + ".json"), "w", encoding="utf-8") as f:
+                json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
+        meta["layers"][layer] = {"count": count, "tiles": sorted(tiles)}
+        log(f"  {layer}: {count:,}곳, 타일 {len(tiles)}개")
+    with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
+    return meta
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--local", help="CSV 파일이 있는 폴더 (<종류>.csv)")
+    args = ap.parse_args()
+
+    places, failed = {}, []
+    for kind, (name, _) in SOURCES.items():
+        log(f"[{kind}] {name}")
+        try:
+            if args.local:
+                p = os.path.join(args.local, f"{kind}.csv")
+                if not os.path.exists(p):
+                    log("  (테스트 파일 없음, 건너뜀)")
+                    continue
+                with open(p, "rb") as f:
+                    raw = f.read()
+            else:
+                raw = download(name)
+            items = parse(kind, decode(raw))
+            if kind == "wifi":
+                items = merge_wifi(items)
+            places[kind] = items
+            log(f"  영업 중 {len(items):,}곳")
+        except Exception as e:  # noqa: BLE001
+            log(f"  !! 실패: {e}")
+            failed.append(kind)
+
+    if not places:
+        log("받은 데이터가 하나도 없어 기존 데이터를 그대로 둡니다.")
+        sys.exit(1)
+    # 일부만 실패하면 기존 데이터를 망가뜨리지 않도록 중단
+    if failed and not args.local:
+        log(f"일부 실패({', '.join(failed)}) - 기존 데이터를 그대로 둡니다.")
+        sys.exit(1)
+    write_layers(places)
+    log("완료")
+
+
+if __name__ == "__main__":
+    main()
