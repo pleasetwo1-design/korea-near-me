@@ -162,7 +162,7 @@
   }
   function loadEvents() {
     if (!events) {
-      events = fetch("data/events.json").then((r) => (r.ok ? r.json() : { items: [] }))
+      events = fetch("data/events.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : { items: [] }))
         .catch(() => ({ items: [] })).then((d) => (events = d.items || []));
     }
     return Promise.resolve(events);
@@ -441,7 +441,7 @@
   let timer = null;
   map.on("moveend", () => { clearTimeout(timer); timer = setTimeout(refresh, 150); });
   renderText();
-  fetch("data/meta.json").then((r) => r.json()).then((m) => {
+  fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json()).then((m) => {
     meta = m;
     renderText();
     if (cat === "events") map.jumpTo({ zoom: EVENT_VIEW });
