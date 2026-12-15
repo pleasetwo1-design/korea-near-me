@@ -14,9 +14,8 @@
   ];
   const DEPT_ORDER = ["en", "ja", "zh-CN", "zh-TW", "fr", "es", "pt", "de", "ru"];
   const SEOUL = [37.5665, 126.978];
-  const TILE_ZOOM = 12.5; // 이보다 멀리 보면 장소 대신 "확대하세요" 안내 (MapLibre 기준)
-  const EVENT_ZOOM = 7;   // 축제·행사는 수가 적어 넓게 봐도 표시
-  const EVENT_VIEW = 11;  // 축제·행사를 고르면 이 정도로 넓게 봄
+  const MIN_ZOOM = 7;     // 모든 분류 공통: 이보다 멀리 보면 "확대하세요" 안내
+  const MAX_RING = 12;    // 가까운 구역부터 최대 12칸(약 25km)까지 찾아봄
   const SHOW = 20;        // 지도·목록에 보여 줄 개수
 
   const store = {
@@ -124,8 +123,6 @@
     store.set("knm-cat", cat);
     renderCats();
     b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-    if (cat === "events" && map.getZoom() > EVENT_VIEW) map.zoomTo(EVENT_VIEW);
-    if (cat !== "events" && map.getZoom() < TILE_ZOOM) map.zoomTo(14);
     refresh();
   });
 
@@ -138,20 +135,30 @@
   });
 
   // ---------- 데이터 ----------
-  function tilesNear(layer) {
+  // 기준점(내 위치 또는 지도 중심)에서 가까운 구역부터 차례로 읽어, 20곳이 모이면 멈춘다.
+  async function rowsNear(layer, o) {
     const L_ = meta && meta.layers[layer];
     if (!L_) return [];
     const size = meta.tile;
-    const b = viewBox(0.3);
     const have = new Set(L_.tiles);
-    const keys = [];
-    for (let i = Math.floor(b.s / size); i <= Math.floor(b.n / size); i++) {
-      for (let j = Math.floor(b.w / size); j <= Math.floor(b.e / size); j++) {
-        const k = i + "_" + j;
-        if (have.has(k)) keys.push(k);
+    const ci = Math.floor(o[0] / size), cj = Math.floor(o[1] / size);
+    let rows = [], extra = -1;
+    for (let r = 0; r <= MAX_RING; r++) {
+      const keys = [];
+      for (let i = ci - r; i <= ci + r; i++) {
+        for (let j = cj - r; j <= cj + r; j++) {
+          if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
+          const k = i + "_" + j;
+          if (have.has(k)) keys.push(k);
+        }
       }
+      const lists = await Promise.all(keys.map((k) => loadTile(layer, k)));
+      for (const l of lists) rows = rows.concat(l);
+      if (extra < 0 && rows.length >= SHOW) extra = 1; // 20곳을 넘으면 한 칸만 더 보고 멈춤(순서 정확히)
+      else if (extra > 0 && --extra === 0) break;
+      if (extra === 0) break;
     }
-    return keys.slice(0, 80);
+    return rows;
   }
   function loadTile(layer, key) {
     const id = layer + "/" + key;
@@ -193,33 +200,29 @@
   async function refresh() {
     const my = ++seq;
     const c = catById(cat);
-    const minZoom = cat === "events" ? EVENT_ZOOM : TILE_ZOOM;
     clearMarkers();
-    if (map.getZoom() < minZoom) {
+    if (map.getZoom() < MIN_ZOOM) {
       hint(t("zoom_in"));
       renderList([], 0);
       return;
     }
     hint("");
     let rows = [];
+    const o = origin();
     if (cat === "events") {
       rows = await loadEvents();
     } else {
       // 숙소: 기본은 호텔·한옥, 켜면 가정집 민박 (새 데이터가 오기 전엔 기존 숙소 파일에서 나눠 씀)
       let layer = cat;
       if (cat === "stay" && stayHome && meta.layers.homestay) layer = "homestay";
-      const lists = await Promise.all(tilesNear(layer).map((k) => loadTile(layer, k)));
-      rows = [].concat(...lists);
+      rows = await rowsNear(layer, o);
       if (cat === "stay" && layer === "stay") {
         rows = rows.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
       }
     }
     if (my !== seq) return;
-    const o = origin();
-    const bx = viewBox(0.15);
     const all = [];
     for (const r of rows) {
-      if (!inBox(bx, r[0], r[1])) continue;
       all.push({ cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x: r[6] || {}, d: distM(o, [r[0], r[1]]) });
     }
     all.sort((a, b) => a.d - b.d);
@@ -282,8 +285,7 @@
         ${stayHome ? `<div class="warn">⚠️ ${esc(t("homestay_warn"))}</div>` : ""}`;
       document.getElementById("stayToggle").onclick = () => { stayHome = !stayHome; refresh(); };
     } else box.hidden = true;
-    const minZoom = cat === "events" ? EVENT_ZOOM : TILE_ZOOM;
-    if (map.getZoom() < minZoom) { ul.innerHTML = `<li class="empty">${esc(t("zoom_in"))}</li>`; return; }
+    if (map.getZoom() < MIN_ZOOM) { ul.innerHTML = `<li class="empty">${esc(t("zoom_in"))}</li>`; return; }
     if (!top.length) { ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : "no_results"))}</li>`; return; }
     ul.innerHTML = "";
     top.forEach((p, i) => {
@@ -429,7 +431,7 @@
       const dot = document.createElement("div");
       dot.className = "me-dot";
       meMarker = new maplibregl.Marker({ element: dot }).setLngLat([me[1], me[0]]).addTo(map);
-      map.jumpTo({ center: [me[1], me[0]], zoom: cat === "events" ? EVENT_VIEW : 15 });
+      map.jumpTo({ center: [me[1], me[0]], zoom: 14 });
       hint("");
     }, () => {
       hint(t("loc_denied"));
@@ -445,7 +447,6 @@
   fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json()).then((m) => {
     meta = m;
     renderText();
-    if (cat === "events") map.jumpTo({ zoom: EVENT_VIEW });
     refresh();
     locate();
   }).catch(() => hint("Data loading failed. Please reload."));
