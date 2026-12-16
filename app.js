@@ -75,8 +75,11 @@
   // ---------- 지도 (OpenFreeMap 벡터 지도: 지명을 고른 언어로 표시) ----------
   const map = new maplibregl.Map({
     container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
-    center: [SEOUL[1], SEOUL[0]], zoom: 14, maxZoom: 18.5, attributionControl: { compact: true },
+    center: [SEOUL[1], SEOUL[0]], zoom: 14, maxZoom: 18.5, attributionControl: false,
   });
+  // 출처는 왼쪽 아래 작은 ⓘ 버튼으로 접어 둔다(내 위치 버튼과 겹치지 않게). 문구는 지도 스타일이 주는 그대로.
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+  map.once("load", () => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } });
   map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
   let meMarker = null;
   const OSM_LANG = { "zh-CN": ["zh-Hans", "zh"], "zh-TW": ["zh-Hant", "zh"] };
@@ -120,7 +123,7 @@
     document.getElementById("gnoteOk").textContent = t("ok");
     document.getElementById("gnote").hidden = store.get("knm-gnote") === "1";
     document.getElementById("source").textContent = t("source");
-    if (meta) document.getElementById("updated").textContent = t("updated") + ": " + meta.updated;
+    if (meta) document.getElementById("updated").textContent = " · " + t("updated") + " " + meta.updated;
     document.getElementById("lang").innerHTML = LANGS.map(([c, n]) => `<option value="${c}"${c === lang ? " selected" : ""}>${n}</option>`).join("");
     renderCats();
   }
