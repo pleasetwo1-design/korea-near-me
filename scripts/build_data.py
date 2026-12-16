@@ -21,6 +21,9 @@ import sys
 import time
 import urllib.request
 from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import make_grid  # noqa: E402
 from datetime import datetime, timezone, timedelta
 
 from pyproj import Transformer
@@ -357,6 +360,7 @@ def write_layers(places):
             with open(os.path.join(d, key + ".json"), "w", encoding="utf-8") as f:
                 json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
         meta["layers"][layer] = {"count": count, "tiles": sorted(tiles)}
+        make_grid.write_grid(layer)
         log(f"  {layer}: {count:,}곳, 타일 {len(tiles)}개")
     old = os.path.join(OUT, "meta.json")
     if os.path.exists(old):

@@ -1,5 +1,5 @@
 // Korea Near Me - 지도 화면
-// 한 번에 한 종류만, 가까운 곳 20개만 번호 핀으로 보여 준다 (화면이 복잡하지 않게).
+// 한 번에 한 종류만. 지도에 보이는 곳을 모두 표시하고, 겹치면 개수 묶음(예: 5)으로 보여 준다.
 (function () {
   "use strict";
 
@@ -15,8 +15,8 @@
   const DEPT_ORDER = ["en", "ja", "zh-CN", "zh-TW", "fr", "es", "pt", "de", "ru"];
   const SEOUL = [37.5665, 126.978];
   const MIN_ZOOM = 7;     // 모든 분류 공통: 이보다 멀리 보면 "확대하세요" 안내
-  const MAX_RING = 12;    // 가까운 구역부터 최대 12칸(약 25km)까지 찾아봄
-  const SHOW = 20;        // 지도·목록에 보여 줄 개수
+  const MAX_TILES = 400;  // 화면 안 구역이 이보다 많으면(아주 넓게 볼 때) 지역별 개수 요약만 보여 줌
+  const PAGE = 50;        // 목록에 한 번에 보여 줄 개수
 
   const store = {
     get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
@@ -53,7 +53,6 @@
   let events = null;
   let me = null;
   const tileCache = {};
-  let markers = [];
 
   // ---------- 지도 (OpenFreeMap 벡터 지도: 지명을 고른 언어로 표시) ----------
   const map = new maplibregl.Map({
@@ -137,30 +136,40 @@
   });
 
   // ---------- 데이터 ----------
-  // 기준점(내 위치 또는 지도 중심)에서 가까운 구역부터 차례로 읽어, 20곳이 모이면 멈춘다.
-  async function rowsNear(layer, o) {
+  // 화면 안에 들어오는 구역 파일을 모두 읽는다. 너무 넓으면 null (지역 요약으로 대신)
+  const tileSets = {};
+  async function rowsInView(layer) {
     const L_ = meta && meta.layers[layer];
     if (!L_) return [];
-    const size = meta.tile;
-    const have = new Set(L_.tiles);
-    const ci = Math.floor(o[0] / size), cj = Math.floor(o[1] / size);
-    let rows = [], extra = -1;
-    for (let r = 0; r <= MAX_RING; r++) {
-      const keys = [];
-      for (let i = ci - r; i <= ci + r; i++) {
-        for (let j = cj - r; j <= cj + r; j++) {
-          if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== r) continue;
-          const k = i + "_" + j;
-          if (have.has(k)) keys.push(k);
-        }
-      }
-      const lists = await Promise.all(keys.map((k) => loadTile(layer, k)));
-      for (const l of lists) rows = rows.concat(l);
-      if (extra < 0 && rows.length >= SHOW) extra = 1; // 20곳을 넘으면 한 칸만 더 보고 멈춤(순서 정확히)
-      else if (extra > 0 && --extra === 0) break;
-      if (extra === 0) break;
+    const have = tileSets[layer] || (tileSets[layer] = new Set(L_.tiles));
+    const size = meta.tile, b = viewBox(0.02);
+    const i0 = Math.floor(b.s / size), i1 = Math.floor(b.n / size);
+    const j0 = Math.floor(b.w / size), j1 = Math.floor(b.e / size);
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > MAX_TILES * 8) return null;
+    const keys = [];
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = i + "_" + j; if (have.has(k)) keys.push(k); }
+    if (keys.length > MAX_TILES) return null;
+    const lists = await Promise.all(keys.map((k) => loadTile(layer, k)));
+    return [].concat(...lists);
+  }
+  // 넓게 볼 때 목록용: 지도 가운데 구역부터 r칸까지만 읽음
+  async function rowsAround(layer, r) {
+    const L_ = meta && meta.layers[layer];
+    if (!L_) return [];
+    const have = tileSets[layer] || (tileSets[layer] = new Set(L_.tiles));
+    const c = map.getCenter(), size = meta.tile;
+    const ci = Math.floor(c.lat / size), cj = Math.floor(c.lng / size), keys = [];
+    for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) { const k = i + "_" + j; if (have.has(k)) keys.push(k); }
+    const lists = await Promise.all(keys.map((k) => loadTile(layer, k)));
+    return [].concat(...lists);
+  }
+  const gridCache = {};
+  function loadGrid(layer) {
+    if (!gridCache[layer]) {
+      gridCache[layer] = fetch("data/" + layer + "/grid.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : [])).catch(() => [])
+        .then((rows) => (gridCache[layer] = rows));
     }
-    return rows;
+    return Promise.resolve(gridCache[layer]);
   }
   function loadTile(layer, key) {
     const id = layer + "/" + key;
@@ -191,61 +200,123 @@
     return 2 * R * Math.asin(Math.sqrt(s));
   }
   const fmtDist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km");
-  // 번호 기준점: 내 위치가 화면에 있으면 내 위치, 아니면 기준점을 고정해 두고
-  // 확대·축소나 조금 움직였을 때는 번호가 바뀌지 않게 한다 (기준점이 화면 밖으로 나가면 새로 잡음)
-  let anchor = null;
+  // 거리 기준: 내 위치가 화면에 있으면 내 위치, 아니면 지도 가운데
   const origin = () => {
     if (me && inBox(viewBox(0), me[0], me[1])) return me;
-    const box = viewBox(-0.15);
-    if (!anchor || !inBox(box, anchor[0], anchor[1])) {
-      const c = map.getCenter();
-      anchor = [c.lat, c.lng];
-    }
-    return anchor;
+    const c = map.getCenter();
+    return [c.lat, c.lng];
   };
-  function clearMarkers() { markers.forEach((m) => m.remove()); markers = []; }
+
+  // ---------- 지도 위 표시 (겹치면 개수 묶음) ----------
+  const EMPTY = { type: "FeatureCollection", features: [] };
+  let shown = [];        // 지금 화면에 있는 장소 (목록과 같은 순서)
+  let listN = PAGE;
+  function setupLayers() {
+    if (map.getSource("places")) return;
+    map.addSource("places", { type: "geojson", data: EMPTY, cluster: true, clusterRadius: 44, clusterMaxZoom: 17 });
+    map.addSource("grid", { type: "geojson", data: EMPTY });
+    const font = ["Noto Sans Bold"];
+    for (const [src, countExpr] of [["places", ["get", "point_count"]], ["grid", ["get", "count"]]]) {
+      const filt = src === "places" ? ["has", "point_count"] : ["all"];
+      map.addLayer({ id: src + "-group", type: "circle", source: src, filter: filt, paint: {
+        "circle-color": "#8e4ec6", "circle-opacity": 0.9, "circle-stroke-color": "#fff", "circle-stroke-width": 2.5,
+        "circle-radius": ["step", countExpr, 15, 10, 18, 50, 22, 200, 27, 1000, 32] } });
+      map.addLayer({ id: src + "-count", type: "symbol", source: src, filter: filt, layout: {
+        "text-field": src === "places" ? ["get", "point_count_abbreviated"] : ["to-string", ["get", "label"]],
+        "text-font": font, "text-size": 13, "text-allow-overlap": true }, paint: { "text-color": "#fff" } });
+    }
+    map.addLayer({ id: "places-one", type: "circle", source: "places", filter: ["!", ["has", "point_count"]], paint: {
+      "circle-color": "#8e4ec6", "circle-radius": 8, "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
+    map.addLayer({ id: "places-sel", type: "circle", source: "places", filter: ["==", ["get", "i"], -1], paint: {
+      "circle-color": "rgba(0,0,0,0)", "circle-radius": 14, "circle-stroke-color": "#111", "circle-stroke-width": 3 } });
+    for (const id of ["places-group", "places-count"]) {
+      map.on("click", id, (e) => {
+        const f = e.features[0], src = map.getSource("places");
+        const id_ = f.properties.cluster_id, center = f.geometry.coordinates;
+        if (map.getZoom() >= 16.5) {
+          // 같은 건물처럼 한 자리에 모인 곳: 목록에 그 곳들만 보여 줌
+          src.getClusterLeaves(id_, 200, 0).then((leaves) => showOnly(leaves.map((l) => l.properties.i))).catch(() => {});
+          return;
+        }
+        src.getClusterExpansionZoom(id_).then((z) => map.easeTo({ center, zoom: Math.min(z + 0.3, 18) })).catch(() => {});
+      });
+    }
+    for (const id of ["grid-group", "grid-count"]) {
+      map.on("click", id, (e) => map.easeTo({ center: e.features[0].geometry.coordinates, zoom: Math.max(map.getZoom() + 2.5, 11.5) }));
+    }
+    map.on("click", "places-one", (e) => { const p = shown[e.features[0].properties.i]; if (p) { select(p); openDetail(p); } });
+    for (const id of ["places-group", "places-count", "places-one", "grid-group", "grid-count"]) {
+      map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
+      map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
+    }
+  }
+  function paintColor(hex) {
+    for (const id of ["places-group", "grid-group", "places-one"]) if (map.getLayer(id)) map.setPaintProperty(id, "circle-color", hex);
+  }
+  function select(p) {
+    if (map.getLayer("places-sel")) map.setFilter("places-sel", ["==", ["get", "i"], p ? p.i : -1]);
+    document.querySelectorAll("#list li.on").forEach((x) => x.classList.remove("on"));
+    if (p) { const li = document.querySelector(`#list li[data-i="${p.i}"]`); if (li) li.classList.add("on"); }
+  }
+  function showOnly(idx) {
+    renderList(idx.map((i) => shown[i]).filter(Boolean), shown.length, true);
+  }
 
   let seq = 0;
   async function refresh() {
     const my = ++seq;
     const c = catById(cat);
-    clearMarkers();
-    if (map.getZoom() < MIN_ZOOM) {
-      hint(t("zoom_in"));
-      renderList([], 0);
+    if (!map.isStyleLoaded() && !map.getSource("places")) { map.once("idle", refresh); return; }
+    setupLayers();
+    paintColor(c.hex);
+    let layer = cat;
+    if (cat === "stay" && stayHome && meta.layers.homestay) layer = "homestay";
+    let rows;
+    if (cat === "events") {
+      rows = (await loadEvents()).filter((r) => inBox(viewBox(0.02), r[0], r[1]));
+    } else {
+      rows = await rowsInView(layer);
+    }
+    if (my !== seq) return;
+    if (rows === null) {
+      // 아주 넓게 볼 때: 지역별 개수만 (누르면 그 지역으로 확대)
+      const g = await loadGrid(layer);
+      if (my !== seq) return;
+      const b = viewBox(0.05);
+      const feats = g.filter((r) => inBox(b, r[0], r[1])).map((r) => ({ type: "Feature", geometry: { type: "Point", coordinates: [r[1], r[0]] },
+        properties: { count: r[2], label: r[2] >= 1000 ? Math.round(r[2] / 100) / 10 + "k" : String(r[2]) } }));
+      map.getSource("places").setData(EMPTY);
+      map.getSource("grid").setData({ type: "FeatureCollection", features: feats });
+      // 목록은 지도 가운데 근처 구역만 읽어 가까운 순으로 보여 줌
+      const near = await rowsAround(layer, 5);
+      if (my !== seq) return;
+      const o = origin(), box = viewBox(0);
+      shown = near.filter((r) => inBox(box, r[0], r[1])).filter((r) => !(cat === "stay" && layer === "stay") || ((r[6] || {}).t === "homestay") === stayHome)
+        .map((r) => ({ cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x: r[6] || {}, d: distM(o, [r[0], r[1]]) }))
+        .sort((a, b) => a.d - b.d);
+      shown.forEach((p, i) => { p.i = i; });
+      listN = PAGE;
+      hint("");
+      renderList(shown.slice(0, listN), feats.reduce((a, f) => a + f.properties.count, 0));
       return;
     }
     hint("");
-    let rows = [];
-    const o = origin();
-    if (cat === "events") {
-      rows = await loadEvents();
-    } else {
-      // 숙소: 기본은 호텔·한옥, 켜면 가정집 민박 (새 데이터가 오기 전엔 기존 숙소 파일에서 나눠 씀)
-      let layer = cat;
-      if (cat === "stay" && stayHome && meta.layers.homestay) layer = "homestay";
-      rows = await rowsNear(layer, o);
-      if (cat === "stay" && layer === "stay") {
-        rows = rows.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
-      }
-    }
-    if (my !== seq) return;
+    if (cat === "stay" && layer === "stay") rows = rows.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
+    const o = origin(), box = viewBox(0);
     const all = [];
     for (const r of rows) {
+      if (!inBox(box, r[0], r[1])) continue;
       all.push({ cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x: r[6] || {}, d: distM(o, [r[0], r[1]]) });
     }
     all.sort((a, b) => a.d - b.d);
-    const top = all.slice(0, SHOW);
-    top.forEach((p, i) => {
-      const el = document.createElement("button");
-      el.type = "button";
-      el.className = "pin";
-      el.title = p.n;
-      el.innerHTML = `<span style="background:${c.hex}">${i + 1}</span>`;
-      el.addEventListener("click", (ev) => { ev.stopPropagation(); focusItem(i); });
-      markers.push(new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
-    });
-    renderList(top, all.length);
+    all.forEach((p, i) => { p.i = i; });
+    shown = all;
+    listN = PAGE;
+    map.getSource("grid").setData(EMPTY);
+    map.getSource("places").setData({ type: "FeatureCollection", features: all.map((p) => ({
+      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i } })) });
+    select(null);
+    renderList(all.slice(0, listN), all.length);
   }
 
   // ---------- 이름·종류 ----------
@@ -282,10 +353,10 @@
   }
 
   // ---------- 목록 ----------
-  function renderList(top, total) {
+  function renderList(items, total, subset) {
     const c = catById(cat);
     document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
-    document.getElementById("nearbyCount").textContent = total > top.length ? t("nearest").replace("{n}", top.length) : "";
+    document.getElementById("nearbyCount").textContent = total ? t("in_view").replace("{n}", total.toLocaleString()) : "";
     const ul = document.getElementById("list");
     const box = document.getElementById("stayBox");
     if (cat === "stay") {
@@ -294,10 +365,16 @@
         ${stayHome ? `<div class="warn">⚠️ ${esc(t("homestay_warn"))}</div>` : ""}`;
       document.getElementById("stayToggle").onclick = () => { stayHome = !stayHome; refresh(); };
     } else box.hidden = true;
-    if (map.getZoom() < MIN_ZOOM) { ul.innerHTML = `<li class="empty">${esc(t("zoom_in"))}</li>`; return; }
-    if (!top.length) { ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : "no_results"))}</li>`; return; }
+    if (!items.length) { ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : "no_results"))}</li>`; return; }
     ul.innerHTML = "";
-    top.forEach((p, i) => {
+    if (subset) {
+      const back = document.createElement("li");
+      back.className = "empty";
+      back.innerHTML = `<button class="btn" type="button">${esc(t("show_all"))}</button>`;
+      back.querySelector("button").onclick = () => renderList(shown.slice(0, listN), shown.length);
+      ul.appendChild(back);
+    }
+    items.forEach((p) => {
       let sub = lang === "ko" ? typeLabel(p) + " · " + p.a : typeLabel(p) + " · " + p.n;
       let badge = "";
       if (cat === "events") {
@@ -306,22 +383,20 @@
         if (w.on) badge = `<span class="now">${esc(t("now_on"))}</span>`;
       }
       const li = document.createElement("li");
-      li.innerHTML = `<span class="num" style="background:${c.hex}">${i + 1}</span>
+      li.dataset.i = p.i;
+      li.innerHTML = `<span class="num" style="background:${c.hex}">${c.icon}</span>
         <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${esc(sub)}</div></div>
         <span class="li-dist">${fmtDist(p.d)}</span>`;
-      li.addEventListener("click", () => { map.panTo([p.lon, p.lat]); openDetail(p); });
+      li.addEventListener("click", () => { select(p); map.panTo([p.lon, p.lat]); openDetail(p); });
       ul.appendChild(li);
     });
-  }
-
-  // 지도 번호를 누르면 목록에서 그 장소를 찾아 보여 줌 (목록을 한 번 더 누르면 상세)
-  function focusItem(i) {
-    const li = document.querySelectorAll("#list li")[i];
-    if (!li) return;
-    document.querySelectorAll("#list li.on").forEach((x) => x.classList.remove("on"));
-    li.classList.add("on");
-    li.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    markers.forEach((m, k) => m.getElement().classList.toggle("on", k === i));
+    if (!subset && shown.length > items.length) {
+      const more = document.createElement("li");
+      more.className = "empty";
+      more.innerHTML = `<button class="btn" type="button">${esc(t("show_more"))} (${(shown.length - items.length).toLocaleString()})</button>`;
+      more.querySelector("button").onclick = () => { listN += PAGE; renderList(shown.slice(0, listN), shown.length); };
+      ul.appendChild(more);
+    }
   }
 
   // ---------- 상세 ----------
@@ -402,7 +477,13 @@
   const pIdx = () => DEPT_ORDER.indexOf(lang);
   function openPhrases() {
     const i = pIdx();
-    document.getElementById("phraseList").innerHTML = `<h2>💬 ${esc(t("help_title"))}</h2>
+    document.getElementById("phraseList").innerHTML = `<h2>🔁 ${esc(t("conv_title"))}</h2>
+      <p class="lead">${esc(t("conv_note"))}</p>
+      <div class="conv-btns">
+        <a class="btn conv papago" href="https://papago.naver.com/?sk=${lang === "ko" ? "ko" : "auto"}&tk=${lang === "ko" ? "en" : "ko"}" target="_blank" rel="noopener">Papago</a>
+        <a class="btn conv google" href="https://translate.google.com/?sl=auto&tl=${lang === "ko" ? "en" : "ko"}&op=translate" target="_blank" rel="noopener">Google ${esc(t("conv_translate"))}</a>
+      </div>
+      <h2 style="margin-top:18px">💬 ${esc(t("help_title"))}</h2>
       <p class="lead">${esc(t("help_note"))}</p>
       ${PHRASES.map((ph) => `<button class="phrase-item" type="button" data-ph="${ph.id}"><span>${ph.icon}</span><span>${esc(lang === "ko" ? ph.ko.split("\n")[0] : ph.title[i] || ph.title[0])}</span></button>`).join("")}
       <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;

@@ -479,3 +479,20 @@ window.DEPT = {
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
 })();
+
+// 12/16 추가 3: 지도 안 전체 표시·대화 번역 앱
+(function () {
+  const add = {
+    en: { in_view: "{n} on the map", show_more: "Show more", show_all: "Back to all on the map", conv_title: "Talk with a translator app", conv_note: "Opens Papago or Google Translate. Use its Conversation (microphone) mode — each person speaks in their own language.", conv_translate: "Translate" },
+    ja: { in_view: "地図内 {n}件", show_more: "もっと見る", show_all: "地図内のすべてに戻る", conv_title: "翻訳アプリで会話", conv_note: "PapagoかGoogle翻訳が開きます。会話（マイク）モードを使うと、それぞれ自分の言葉で話せます。", conv_translate: "翻訳" },
+    "zh-CN": { in_view: "地图内 {n} 处", show_more: "显示更多", show_all: "返回地图内全部", conv_title: "用翻译App对话", conv_note: "会打开 Papago 或 Google 翻译。使用对话（麦克风）模式，双方各说自己的语言即可。", conv_translate: "翻译" },
+    "zh-TW": { in_view: "地圖內 {n} 處", show_more: "顯示更多", show_all: "回到地圖內全部", conv_title: "用翻譯App對話", conv_note: "會開啟 Papago 或 Google 翻譯。使用對話（麥克風）模式，雙方各說自己的語言即可。", conv_translate: "翻譯" },
+    fr: { in_view: "{n} sur la carte", show_more: "Voir plus", show_all: "Revenir à tous", conv_title: "Parler avec une app de traduction", conv_note: "Ouvre Papago ou Google Traduction. Utilisez le mode Conversation (micro) : chacun parle sa langue.", conv_translate: "Traduction" },
+    es: { in_view: "{n} en el mapa", show_more: "Ver más", show_all: "Volver a todos", conv_title: "Hablar con una app de traducción", conv_note: "Abre Papago o Google Traductor. Usa el modo Conversación (micrófono): cada uno habla en su idioma.", conv_translate: "Traductor" },
+    pt: { in_view: "{n} no mapa", show_more: "Ver mais", show_all: "Voltar para todos", conv_title: "Conversar com app de tradução", conv_note: "Abre o Papago ou o Google Tradutor. Use o modo Conversa (microfone): cada um fala no seu idioma.", conv_translate: "Tradutor" },
+    de: { in_view: "{n} auf der Karte", show_more: "Mehr anzeigen", show_all: "Zurück zu allen", conv_title: "Mit Übersetzer-App sprechen", conv_note: "Öffnet Papago oder Google Übersetzer. Nutzen Sie den Unterhaltungsmodus (Mikrofon) – jeder spricht in seiner Sprache.", conv_translate: "Übersetzer" },
+    ru: { in_view: "На карте: {n}", show_more: "Показать ещё", show_all: "Вернуться ко всем", conv_title: "Разговор через переводчик", conv_note: "Откроется Papago или Google Переводчик. Включите режим разговора (микрофон) — каждый говорит на своём языке.", conv_translate: "Переводчик" },
+    ko: { in_view: "지도 안 {n}곳", show_more: "더 보기", show_all: "지도 안 전체로 돌아가기", conv_title: "번역 앱으로 대화하기", conv_note: "파파고나 구글 번역이 열립니다. 대화(마이크) 모드를 쓰면 서로 자기 말로 이야기할 수 있습니다.", conv_translate: "번역" },
+  };
+  for (const l in add) Object.assign(window.I18N[l], add[l]);
+})();

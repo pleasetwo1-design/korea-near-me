@@ -184,6 +184,9 @@ def build_toilets():
     mp = os.path.join(os.path.dirname(OUT), "meta.json")
     meta = json.load(open(mp, encoding="utf-8")) if os.path.exists(mp) else {"tile": TILE, "layers": {}}
     meta.setdefault("layers", {})["toilet"] = {"count": n, "tiles": sorted(tiles)}
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    import make_grid  # noqa: E402
+    make_grid.write_grid("toilet")
     with open(mp, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
     log(f"  화장실 {n:,}곳, 타일 {len(tiles)}개")
