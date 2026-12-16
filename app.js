@@ -413,14 +413,36 @@
 
   // ---------- 긴급(범죄·사고) ----------
   function openSos() {
-    const steps = ["theft", "assault", "passport", "overcharge"];
+    // 큰 버튼 3개. 누르면 그 아래로 전화 버튼과 상황별 안내가 펼쳐짐
+    const groups = [
+      { n: "112", cls: "", label: "sos_112", icon: "👮", items: ["theft", "assault", "passport"] },
+      { n: "119", cls: "amb", label: "sos_119", icon: "🚑", items: ["sick"], links: [["medical", "sos_med"], ["pharmacy", "sos_pharm"]] },
+      { n: "1330", cls: "info", label: "sos_1330", icon: "🗣️", items: ["interp", "overcharge"] },
+    ];
+    const step = (k) => `<details class="sos-step"><summary>${esc(t("sos_" + k))}</summary><p>${esc(t("sos_" + k + "_do"))}</p></details>`;
     document.getElementById("phraseList").innerHTML = `<h2>🚨 ${esc(t("sos_title"))}</h2>
-      <a class="btn sos-call" href="tel:112">📞 112 <small>${esc(t("sos_112"))}</small></a>
-      <a class="btn sos-call amb" href="tel:119">🚑 119 <small>${esc(t("sos_119"))}</small></a>
-      <a class="btn sos-call info" href="tel:1330">🗣️ 1330 <small>${esc(t("sos_1330"))}</small></a>
       <p class="lead">${esc(t("sos_note"))}</p>
-      ${steps.map((k) => `<details class="sos-step"><summary>${esc(t("sos_" + k))}</summary><p>${esc(t("sos_" + k + "_do"))}</p></details>`).join("")}
+      ${groups.map((g) => `<div class="sos-group">
+        <button type="button" class="btn sos-call ${g.cls}" data-g="${g.n}">${g.icon} ${g.n} <small>${esc(t(g.label))}</small><span class="chev">▾</span></button>
+        <div class="sos-body" hidden>
+          <a class="btn sos-dial ${g.cls}" href="tel:${g.n}">📞 ${esc(t("sos_call").replace("{n}", g.n))}</a>
+          ${(g.links || []).map(([c, k]) => `<button type="button" class="btn sos-link" data-cat="${c}">${esc(t(k))}</button>`).join("")}
+          ${g.items.map(step).join("")}
+        </div></div>`).join("")}
       <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
+    const box = document.getElementById("phraseList");
+    box.querySelectorAll(".sos-call").forEach((b) => b.addEventListener("click", () => {
+      const body = b.nextElementSibling, open = body.hidden;
+      box.querySelectorAll(".sos-body").forEach((x) => { x.hidden = true; });
+      box.querySelectorAll(".sos-call").forEach((x) => x.classList.remove("open"));
+      body.hidden = !open;
+      b.classList.toggle("open", open);
+    }));
+    box.querySelectorAll(".sos-link").forEach((b) => b.addEventListener("click", () => {
+      document.getElementById("phrases").hidden = true;
+      const chip = document.querySelector(`.chip[data-cat="${b.dataset.cat}"]`);
+      if (chip) chip.click();
+    }));
     document.getElementById("phrases").hidden = false;
     document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
   }

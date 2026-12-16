@@ -432,3 +432,50 @@ window.DEPT = {
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
 })();
+
+// 12/16 추가 2: SOS 펼침 화면
+(function () {
+  const add = {
+    en: { sos_call: "Call {n} now", sos_note: "Tap a number to see what to do. Calls are free; 112, 119 and 1330 can help in English and other languages.",
+      sos_sick: "Sick or injured", sos_sick_do: "For an emergency, call 119 — an ambulance is free. If it is not urgent, find a clinic or pharmacy nearby with the buttons above.",
+      sos_interp: "I need an interpreter", sos_interp_do: "Call 1330 (24h). An interpreter can talk to staff, a driver or the police for you on a three-way call.",
+      sos_med: "🏥 Clinics & hospitals nearby", sos_pharm: "💊 Pharmacies nearby" },
+    ja: { sos_call: "{n}に電話する", sos_note: "番号を押すと、やることが表示されます。通話は無料です。112・119・1330は外国語でも対応します。",
+      sos_sick: "病気・けが", sos_sick_do: "緊急なら119へ（救急車は無料）。急がない場合は上のボタンで近くの病院・薬局を探してください。",
+      sos_interp: "通訳が必要", sos_interp_do: "1330（24時間）に電話してください。通訳が店員・運転手・警察との会話を3者通話で手伝います。",
+      sos_med: "🏥 近くの病院・医院", sos_pharm: "💊 近くの薬局" },
+    "zh-CN": { sos_call: "拨打 {n}", sos_note: "点号码查看该怎么做。电话免费，112、119、1330 都能用外语沟通。",
+      sos_sick: "生病或受伤", sos_sick_do: "紧急情况拨打 119（救护车免费）。不紧急的话，用上面的按钮找附近的医院或药店。",
+      sos_interp: "需要翻译", sos_interp_do: "拨打 1330（24小时）。翻译可以通过三方通话帮您和店员、司机或警察沟通。",
+      sos_med: "🏥 附近的医院·诊所", sos_pharm: "💊 附近的药店" },
+    "zh-TW": { sos_call: "撥打 {n}", sos_note: "點號碼查看該怎麼做。電話免費，112、119、1330 都能用外語溝通。",
+      sos_sick: "生病或受傷", sos_sick_do: "緊急情況撥打 119（救護車免費）。不緊急的話，用上面的按鈕找附近的醫院或藥局。",
+      sos_interp: "需要翻譯", sos_interp_do: "撥打 1330（24小時）。翻譯可以透過三方通話幫您和店員、司機或警察溝通。",
+      sos_med: "🏥 附近的醫院·診所", sos_pharm: "💊 附近的藥局" },
+    fr: { sos_call: "Appeler le {n}", sos_note: "Touchez un numéro pour voir quoi faire. Appels gratuits ; le 112, le 119 et le 1330 parlent anglais et d'autres langues.",
+      sos_sick: "Malade ou blessé", sos_sick_do: "En urgence, appelez le 119 (ambulance gratuite). Sinon, trouvez une clinique ou une pharmacie proche avec les boutons ci-dessus.",
+      sos_interp: "J'ai besoin d'un interprète", sos_interp_do: "Appelez le 1330 (24 h/24). Un interprète parle pour vous au personnel, au chauffeur ou à la police en appel à trois.",
+      sos_med: "🏥 Cliniques et hôpitaux proches", sos_pharm: "💊 Pharmacies proches" },
+    es: { sos_call: "Llamar al {n}", sos_note: "Toca un número para ver qué hacer. Llamadas gratis; el 112, el 119 y el 1330 atienden en inglés y otros idiomas.",
+      sos_sick: "Enfermo o herido", sos_sick_do: "En una emergencia, llama al 119 (la ambulancia es gratis). Si no es urgente, busca una clínica o farmacia cercana con los botones de arriba.",
+      sos_interp: "Necesito intérprete", sos_interp_do: "Llama al 1330 (24 h). Un intérprete habla por ti con el personal, el conductor o la policía en llamada a tres.",
+      sos_med: "🏥 Clínicas y hospitales cerca", sos_pharm: "💊 Farmacias cerca" },
+    pt: { sos_call: "Ligar para {n}", sos_note: "Toque num número para ver o que fazer. Ligações grátis; o 112, o 119 e o 1330 atendem em inglês e outros idiomas.",
+      sos_sick: "Doente ou ferido", sos_sick_do: "Em emergência, ligue 119 (ambulância grátis). Se não for urgente, encontre uma clínica ou farmácia perto com os botões acima.",
+      sos_interp: "Preciso de intérprete", sos_interp_do: "Ligue 1330 (24 h). Um intérprete fala por você com funcionários, motorista ou polícia numa chamada a três.",
+      sos_med: "🏥 Clínicas e hospitais perto", sos_pharm: "💊 Farmácias perto" },
+    de: { sos_call: "{n} anrufen", sos_note: "Tippen Sie auf eine Nummer, um zu sehen, was zu tun ist. Anrufe sind kostenlos; 112, 119 und 1330 helfen auf Englisch und in anderen Sprachen.",
+      sos_sick: "Krank oder verletzt", sos_sick_do: "Im Notfall 119 anrufen (Rettungswagen kostenlos). Wenn es nicht dringend ist, finden Sie mit den Knöpfen oben eine Praxis oder Apotheke in der Nähe.",
+      sos_interp: "Ich brauche einen Dolmetscher", sos_interp_do: "Rufen Sie 1330 an (24 h). Ein Dolmetscher spricht per Dreiergespräch für Sie mit Personal, Fahrer oder Polizei.",
+      sos_med: "🏥 Praxen & Kliniken in der Nähe", sos_pharm: "💊 Apotheken in der Nähe" },
+    ru: { sos_call: "Позвонить {n}", sos_note: "Нажмите номер, чтобы увидеть, что делать. Звонки бесплатные; на 112, 119 и 1330 помогут на английском и других языках.",
+      sos_sick: "Заболели или травма", sos_sick_do: "В экстренном случае звоните 119 (скорая бесплатно). Если не срочно, найдите клинику или аптеку рядом кнопками выше.",
+      sos_interp: "Нужен переводчик", sos_interp_do: "Позвоните 1330 (круглосуточно). Переводчик поговорит за вас с персоналом, водителем или полицией в режиме конференции.",
+      sos_med: "🏥 Клиники и больницы рядом", sos_pharm: "💊 Аптеки рядом" },
+    ko: { sos_call: "{n} 전화 걸기", sos_note: "번호를 누르면 할 일이 펼쳐집니다. 통화는 무료이고 112·119·1330은 외국어로도 도와줍니다.",
+      sos_sick: "아프거나 다쳤을 때", sos_sick_do: "급하면 119에 전화하세요(구급차 무료). 급하지 않으면 위 버튼으로 가까운 병원·약국을 찾으세요.",
+      sos_interp: "통역이 필요할 때", sos_interp_do: "1330(24시간)에 전화하세요. 통역사가 3자 통화로 직원·기사·경찰과의 대화를 도와줍니다.",
+      sos_med: "🏥 가까운 병원·의원", sos_pharm: "💊 가까운 약국" },
+  };
+  for (const l in add) Object.assign(window.I18N[l], add[l]);
+})();
