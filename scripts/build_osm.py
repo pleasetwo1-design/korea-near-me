@@ -1,0 +1,121 @@
+"""OpenStreetMap(오버패스)에서 경찰서·지구대, 관공서(시청·구청·주민센터), 대사관 위치를 받아 지도 타일로 저장.
+공공데이터에는 전국 경찰관서 좌표가 없어서 OSM을 쓴다(영어 등 외국어 이름도 같이 들어 있음).
+실패하면 기존 데이터를 그대로 둔다."""
+import json
+import os
+import shutil
+import sys
+import time
+import urllib.parse
+import urllib.request
+from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from build_data import TILE, tile_key, roman  # noqa: E402
+import make_grid  # noqa: E402
+
+DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data")
+ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.systems/api/interpreter",
+             "https://overpass.private.coffee/api/interpreter"]
+LAYERS = {
+    "police": ['nwr["amenity"="police"](area.k);'],
+    "office": ['nwr["amenity"="townhall"](area.k);'],
+    "embassy": ['nwr["amenity"="embassy"](area.k);', 'nwr["office"="diplomatic"](area.k);'],
+}
+LANG_TAGS = ["en", "ja", "zh", "zh-Hans", "zh-Hant", "fr", "es", "pt", "de", "ru"]
+
+
+def log(m):
+    print(m, flush=True)
+
+
+def overpass(body):
+    q = '[out:json][timeout:180];area["ISO3166-1"="KR"][admin_level=2]->.k;(' + body + ");out center tags;"
+    last = None
+    for attempt in range(3):
+        for url in ENDPOINTS:
+            try:
+                req = urllib.request.Request(url, data=urllib.parse.urlencode({"data": q}).encode(),
+                                             headers={"User-Agent": "KoreaNearMe/1.0 (tourist map; github.com/pleasetwo1-design/korea-near-me)"})
+                with urllib.request.urlopen(req, timeout=240) as r:
+                    txt = r.read().decode("utf-8")
+                if txt.startswith("{"):
+                    return json.loads(txt)["elements"]
+                last = txt[:80]
+            except Exception as e:  # noqa: BLE001
+                last = e
+            log(f"  {url} 실패: {last}")
+        time.sleep(30 * (attempt + 1))
+    raise RuntimeError(f"오버패스 실패: {last}")
+
+
+def kind_of(layer, tg):
+    if layer == "police":
+        n = tg.get("name", "")
+        return "station" if n.endswith("경찰서") else ("box" if ("지구대" in n or "파출소" in n or "치안센터" in n) else "police")
+    if layer == "office":
+        n = tg.get("name", "")
+        if "주민센터" in n or "행정복지센터" in n or n.endswith("동사무소"):
+            return "community"
+        return "cityhall"
+    return "embassy"
+
+
+def build(layer, parts):
+    log(f"[{layer}] OSM")
+    try:
+        els = overpass("".join(parts))
+    except Exception as e:  # noqa: BLE001
+        log(f"  !! {e} - 기존 데이터 유지")
+        return False
+    tiles, n, seen = defaultdict(list), 0, set()
+    for e in els:
+        tg = e.get("tags", {})
+        name = tg.get("name:ko") or tg.get("name")
+        lat = e.get("lat") or (e.get("center") or {}).get("lat")
+        lon = e.get("lon") or (e.get("center") or {}).get("lon")
+        if not name or lat is None or not (33 <= lat <= 38.7 and 124.5 <= lon <= 132):
+            continue
+        key = (name, round(lat, 3), round(lon, 3))
+        if key in seen:
+            continue
+        seen.add(key)
+        x = {"t": kind_of(layer, tg)}
+        nm = {l: tg["name:" + l] for l in LANG_TAGS if tg.get("name:" + l)}
+        if nm:
+            x["nm"] = nm
+        if layer == "embassy" and tg.get("country"):
+            x["c"] = tg["country"]
+        addr = tg.get("addr:full") or " ".join(v for v in (tg.get("addr:city"), tg.get("addr:district"), tg.get("addr:street"), tg.get("addr:housenumber")) if v)
+        en = nm.get("en") or tg.get("name:en") or roman(name)
+        tiles[tile_key(lat, lon)].append([round(lat, 5), round(lon, 5), name, en, addr,
+                                          tg.get("phone") or tg.get("contact:phone") or "", x])
+        n += 1
+    if n < 20:
+        log(f"  {n}곳뿐 - 기존 유지")
+        return False
+    d = os.path.join(DATA, layer)
+    if os.path.isdir(d):
+        shutil.rmtree(d)
+    os.makedirs(d)
+    for k, v in tiles.items():
+        with open(os.path.join(d, k + ".json"), "w", encoding="utf-8") as f:
+            json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
+    mp = os.path.join(DATA, "meta.json")
+    meta = json.load(open(mp, encoding="utf-8")) if os.path.exists(mp) else {"tile": TILE, "layers": {}}
+    meta.setdefault("layers", {})[layer] = {"count": n, "tiles": sorted(tiles)}
+    make_grid.write_grid(layer)
+    with open(mp, "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
+    log(f"  {n:,}곳")
+    return True
+
+
+def main():
+    for layer, parts in LAYERS.items():
+        build(layer, parts)
+        time.sleep(5)
+
+
+if __name__ == "__main__":
+    main()

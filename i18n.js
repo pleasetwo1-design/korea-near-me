@@ -496,3 +496,23 @@ window.DEPT = {
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
 })();
+
+// 12/16 추가 4: 공원·경찰·관공서·대사관
+(function () {
+  const L = {
+    //       공원, 경찰, 관공서, 대사관, 경찰서, 지구대·파출소, 경찰, 시청·구청, 주민센터, 대사관, 공원, 어린이공원, 소공원, 근린공원, 체육공원, 역사공원, 문화공원, 수변공원, 묘지공원, 농업공원, 자연공원
+    en: ["Parks", "Police", "Public offices", "Embassies", "Police station", "Police box", "Police", "City/district hall", "Community center", "Embassy", "Park", "Children's park", "Small park", "Neighborhood park", "Sports park", "Historic park", "Cultural park", "Waterside park", "Cemetery park", "Urban farm park", "Nature park"],
+    ja: ["公園", "警察", "役所", "大使館", "警察署", "交番", "警察", "市役所・区役所", "住民センター", "大使館", "公園", "児童公園", "小公園", "近隣公園", "運動公園", "歴史公園", "文化公園", "水辺公園", "墓地公園", "農業公園", "自然公園"],
+    "zh-CN": ["公园", "警察", "政府机关", "大使馆", "警察署", "派出所", "警察", "市政厅·区厅", "居民中心", "大使馆", "公园", "儿童公园", "小公园", "社区公园", "体育公园", "历史公园", "文化公园", "滨水公园", "墓园公园", "农业公园", "自然公园"],
+    "zh-TW": ["公園", "警察", "公家機關", "大使館", "警察署", "派出所", "警察", "市政府·區廳", "居民中心", "大使館", "公園", "兒童公園", "小公園", "社區公園", "運動公園", "歷史公園", "文化公園", "水岸公園", "墓園公園", "農業公園", "自然公園"],
+    fr: ["Parcs", "Police", "Services publics", "Ambassades", "Commissariat", "Poste de police", "Police", "Mairie", "Centre communautaire", "Ambassade", "Parc", "Parc pour enfants", "Petit parc", "Parc de quartier", "Parc sportif", "Parc historique", "Parc culturel", "Parc au bord de l'eau", "Parc cimetière", "Parc agricole", "Parc naturel"],
+    es: ["Parques", "Policía", "Oficinas públicas", "Embajadas", "Comisaría", "Puesto de policía", "Policía", "Ayuntamiento", "Centro comunitario", "Embajada", "Parque", "Parque infantil", "Parque pequeño", "Parque de barrio", "Parque deportivo", "Parque histórico", "Parque cultural", "Parque ribereño", "Parque cementerio", "Parque agrícola", "Parque natural"],
+    pt: ["Parques", "Polícia", "Repartições públicas", "Embaixadas", "Delegacia", "Posto policial", "Polícia", "Prefeitura", "Centro comunitário", "Embaixada", "Parque", "Parque infantil", "Pequeno parque", "Parque de bairro", "Parque esportivo", "Parque histórico", "Parque cultural", "Parque à beira d'água", "Parque cemitério", "Parque agrícola", "Parque natural"],
+    de: ["Parks", "Polizei", "Ämter", "Botschaften", "Polizeirevier", "Polizeiposten", "Polizei", "Rathaus/Bezirksamt", "Bürgerzentrum", "Botschaft", "Park", "Kinderspielpark", "Kleiner Park", "Stadtteilpark", "Sportpark", "Historischer Park", "Kulturpark", "Uferpark", "Friedhofspark", "Gartenpark", "Naturpark"],
+    ru: ["Парки", "Полиция", "Госучреждения", "Посольства", "Полицейский участок", "Полицейский пост", "Полиция", "Мэрия / управа", "Центр жителей", "Посольство", "Парк", "Детский парк", "Сквер", "Районный парк", "Спортивный парк", "Исторический парк", "Культурный парк", "Парк у воды", "Мемориальный парк", "Агропарк", "Природный парк"],
+    ko: ["공원", "경찰", "관공서", "대사관", "경찰서", "지구대·파출소", "경찰", "시청·구청", "주민센터", "대사관", "공원", "어린이공원", "소공원", "근린공원", "체육공원", "역사공원", "문화공원", "수변공원", "묘지공원", "도시농업공원", "자연공원"],
+  };
+  const K = ["cat_park", "cat_police", "cat_office", "cat_embassy", "t_pol_station", "t_pol_box", "t_pol_police", "t_off_cityhall", "t_off_community", "t_embassy",
+    "t_park_park", "t_park_kids", "t_park_small", "t_park_neighborhood", "t_park_sports", "t_park_history", "t_park_culture", "t_park_waterside", "t_park_cemetery", "t_park_farm", "t_park_nature"];
+  for (const l in L) K.forEach((k, i) => { window.I18N[l][k] = L[l][i]; });
+})();

@@ -11,6 +11,10 @@
     { id: "food", icon: "🍽️", hex: "#f08c00" },
     { id: "events", icon: "🎉", hex: "#d6409f" },
     { id: "stay", icon: "🏠", hex: "#8e4ec6" },
+    { id: "park", icon: "🌳", hex: "#2f9e44" },
+    { id: "police", icon: "👮", hex: "#1d3b8b" },
+    { id: "office", icon: "🏛️", hex: "#5f6b7a" },
+    { id: "embassy", icon: "🏳️", hex: "#b7791f" },
   ];
   const DEPT_ORDER = ["en", "ja", "zh-CN", "zh-TW", "fr", "es", "pt", "de", "ru"];
   const SEOUL = [37.5665, 126.978];
@@ -325,6 +329,10 @@
     switch (p.cat.id) {
       case "medical": return t("t_" + (x.t || "clinic"));
       case "stay": return t("t_" + (x.t || "homestay"));
+      case "park": return t("t_park_" + (x.t || "park"));
+      case "police": return t("t_pol_" + (x.t || "police"));
+      case "office": return t("t_off_" + (x.t || "cityhall"));
+      case "embassy": return t("t_embassy") + (x.c ? " · " + x.c : "");
       case "events": return t(x.k === "festival" ? "t_festival" : "t_event");
       case "food": return x.f ? foodType(x.f) : t("t_food");
       default: return t("t_" + p.cat.id);
@@ -337,6 +345,11 @@
   }
   function title(p) {
     if (lang === "ko" || p.cat.id === "events") return p.n;
+    const nm = p.x && p.x.nm;
+    if (nm) {
+      const z = lang === "zh-CN" ? nm["zh-Hans"] || nm.zh : lang === "zh-TW" ? nm["zh-Hant"] || nm.zh : nm[lang];
+      if (z || nm.en) return z || nm.en;
+    }
     return p.r ? p.r : p.n;
   }
   function fmtDate(iso) {

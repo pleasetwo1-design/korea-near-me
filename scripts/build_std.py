@@ -136,45 +136,32 @@ def convert(kind, rows, today):
     return out
 
 
-def build_toilets():
-    """공중화장실: 지도 타일로 저장하고 meta.json 의 layers.toilet 을 갱신. 실패하면 기존 것 유지."""
+def build_points(layer, pk, label, row_fn, min_n=1000):
+    """표준데이터(위도·경도 있음) → 지도 타일 + meta.layers[layer] 갱신. 실패하면 기존 것 유지."""
     import shutil
     from collections import defaultdict
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from build_data import TILE, tile_key, roman  # noqa: E402
-    log("[toilet] 15012892")
+    from build_data import TILE, tile_key  # noqa: E402
+    import make_grid  # noqa: E402
+    log(f"[{layer}] {pk}")
     try:
-        rows = fetch_std("15012892")
+        rows = fetch_std(pk)
     except Exception as e:  # noqa: BLE001
-        log(f"  !! 실패: {e} - 기존 화장실 데이터를 그대로 둡니다.")
+        log(f"  !! 실패: {e} - 기존 {label} 데이터를 그대로 둡니다.")
         return
-
-    def num(r, k):
-        try:
-            return int(float(r.get(k) or 0))
-        except ValueError:
-            return 0
-
     tiles = defaultdict(list)
     n = 0
     for r in rows:
         lat, lon = ffloat(r.get("LATITUDE")), ffloat(r.get("LONGITUDE"))
-        name = pick(r, "TOILET_NM")
-        if not name or lat is None or lon is None or not (33 <= lat <= 38.7 and 124.5 <= lon <= 132):
+        item = row_fn(r)
+        if not item or lat is None or lon is None or not (33 <= lat <= 38.7 and 124.5 <= lon <= 132):
             continue
-        x = {"o": short(pick(r, "OPEN_TIME"), 40)}
-        if num(r, "MEN_HANDICAP_TOILET_BOWL_NUMBER") + num(r, "LADIES_HANDICAP_TOILET_BOWL_NUMBER") > 0:
-            x["h"] = 1
-        if pick(r, "DIPERS_EXCHG_POSI"):
-            x["b"] = 1
-        tiles[tile_key(lat, lon)].append(
-            [round(lat, 5), round(lon, 5), name, roman(name), pick(r, "RDNMADR", "LNMADR"),
-             phone(r.get("PHONE_NUMBER")), x])
+        tiles[tile_key(lat, lon)].append([round(lat, 5), round(lon, 5)] + item)
         n += 1
-    if n < 1000:
+    if n < min_n:
         log(f"  {n}곳뿐이라 이상함 - 기존 데이터 유지")
         return
-    d = os.path.join(os.path.dirname(OUT), "toilet")
+    d = os.path.join(os.path.dirname(OUT), layer)
     if os.path.isdir(d):
         shutil.rmtree(d)
     os.makedirs(d)
@@ -183,17 +170,71 @@ def build_toilets():
             json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
     mp = os.path.join(os.path.dirname(OUT), "meta.json")
     meta = json.load(open(mp, encoding="utf-8")) if os.path.exists(mp) else {"tile": TILE, "layers": {}}
-    meta.setdefault("layers", {})["toilet"] = {"count": n, "tiles": sorted(tiles)}
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    import make_grid  # noqa: E402
-    make_grid.write_grid("toilet")
+    meta.setdefault("layers", {})[layer] = {"count": n, "tiles": sorted(tiles)}
+    make_grid.write_grid(layer)
     with open(mp, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
-    log(f"  화장실 {n:,}곳, 타일 {len(tiles)}개")
+    log(f"  {label} {n:,}곳, 타일 {len(tiles)}개")
+
+
+def _num(r, k):
+    try:
+        return int(float(r.get(k) or 0))
+    except ValueError:
+        return 0
+
+
+def toilet_row(r):
+    from build_data import roman
+    name = pick(r, "TOILET_NM")
+    if not name:
+        return None
+    x = {"o": short(pick(r, "OPEN_TIME"), 40)}
+    if _num(r, "MEN_HANDICAP_TOILET_BOWL_NUMBER") + _num(r, "LADIES_HANDICAP_TOILET_BOWL_NUMBER") > 0:
+        x["h"] = 1
+    if pick(r, "DIPERS_EXCHG_POSI"):
+        x["b"] = 1
+    return [name, roman(name), pick(r, "RDNMADR", "LNMADR"), phone(r.get("PHONE_NUMBER")), x]
+
+
+# 공원 종류 → 앱 번역 코드
+PARK_KIND = {"어린이공원": "kids", "소공원": "small", "근린공원": "neighborhood", "체육공원": "sports",
+             "역사공원": "history", "문화공원": "culture", "수변공원": "waterside", "묘지공원": "cemetery",
+             "도시농업공원": "farm", "방재공원": "neighborhood", "도시자연공원구역": "nature", "생활권공원": "neighborhood"}
+
+
+def park_row(r):
+    from build_data import roman
+    name = pick(r, "PARK_NM")
+    if not name:
+        return None
+    kind = pick(r, "PARK_SE")
+    x = {"t": next((v for k, v in PARK_KIND.items() if k in kind), "park")}
+    ar = _num(r, "PARK_AR")
+    if ar:
+        x["ar"] = ar
+    fac = ", ".join(f for f in (pick(r, "MVM_FCLTY"), pick(r, "CNVNNC_FCLTY")) if f and f not in ("-", "없음"))
+    if fac:
+        x["f"] = short(fac, 80)
+    return [name, roman(name), pick(r, "RDNMADR", "LNMADR"), phone(r.get("PHONE_NUMBER")), x]
+
+
+def build_toilets():
+    build_points("toilet", "15012892", "화장실", toilet_row)
+
+
+def build_parks():
+    build_points("park", "15012890", "공원", park_row)
 
 
 def main():
     build_toilets()
+    build_parks()
+    try:  # 경찰서·관공서·대사관 (OpenStreetMap)
+        import build_osm  # noqa: E402
+        build_osm.main()
+    except Exception as e:  # noqa: BLE001
+        log(f"[osm] 실패: {e}")
     today = datetime.now(KST).date()
     events, ok = [], 0
     for kind, cfg in SOURCES.items():
