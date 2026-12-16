@@ -1,0 +1,16 @@
+{
+  "name": "Korea Near Me",
+  "short_name": "Korea Near Me",
+  "description": "Free Wi-Fi, toilets, clinics, pharmacies, hotels, festivals and emergency help near you in Korea — in 10 languages.",
+  "start_url": "/korea-near-me/?src=app",
+  "scope": "/korea-near-me/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#0f6fff",
+  "lang": "en",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
