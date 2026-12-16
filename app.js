@@ -420,7 +420,6 @@
       <a class="btn sos-call info" href="tel:1330">🗣️ 1330 <small>${esc(t("sos_1330"))}</small></a>
       <p class="lead">${esc(t("sos_note"))}</p>
       ${steps.map((k) => `<details class="sos-step"><summary>${esc(t("sos_" + k))}</summary><p>${esc(t("sos_" + k + "_do"))}</p></details>`).join("")}
-      <button class="phrase-item" type="button" data-ph="police"><span>👮</span><span>${esc(t("sos_card"))}</span></button>
       <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
     document.getElementById("phrases").hidden = false;
     document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };

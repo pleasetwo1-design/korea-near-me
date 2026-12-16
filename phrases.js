@@ -62,10 +62,4 @@ window.PHRASES = [
     ko: "한국어를 잘 못해요.\n번역 앱으로 이야기해도 될까요?",
     tr: ["I don't speak Korean well. May we talk using a translation app?", "韓国語があまりできません。翻訳アプリで話してもいいですか？", "我韩语不好。可以用翻译软件交流吗？", "我韓語不好。可以用翻譯軟體溝通嗎？", "Je parle mal coréen. Pouvons-nous utiliser une appli de traduction ?", "No hablo bien coreano. ¿Podemos hablar con una app de traducción?", "Não falo bem coreano. Podemos conversar usando um app de tradução?", "Ich spreche kaum Koreanisch. Können wir eine Übersetzungs-App benutzen?", "Я плохо говорю по-корейски. Можно общаться через переводчик?"],
   },
-  {
-    id: "police", icon: "👮",
-    title: ["Report to the police", "警察に届ける", "向警察报案", "向警察報案", "Signaler à la police", "Denunciar a la policía", "Registrar na polícia", "Bei der Polizei melden", "Заявить в полицию"],
-    ko: "도난(분실)을 신고하고 싶어요.\n통역이 필요해요. 1330에 연결해 주세요.",
-    tr: ["I want to report a theft (lost item). I need an interpreter — please connect me to 1330.", "盗難（紛失）を届け出たいです。通訳が必要です。1330につないでください。", "我想报案（被盗/丢失）。我需要翻译，请帮我接通1330。", "我想報案（被偷/遺失）。我需要翻譯，請幫我接通1330。", "Je veux signaler un vol (une perte). J'ai besoin d'un interprète : appelez le 1330, s'il vous plaît.", "Quiero denunciar un robo (una pérdida). Necesito intérprete: por favor, llame al 1330.", "Quero registrar um furto (perda). Preciso de intérprete: por favor, ligue para o 1330.", "Ich möchte einen Diebstahl (Verlust) melden. Ich brauche einen Dolmetscher – bitte verbinden Sie mich mit 1330.", "Хочу заявить о краже (потере). Нужен переводчик — соедините, пожалуйста, с 1330."],
-  },
 ];
