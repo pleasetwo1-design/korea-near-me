@@ -42,9 +42,21 @@
   }
   let lang = pickLang();
   const t = (k) => (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+  // 진료과목: 원본 표기가 제각각이라 괄호·"추가"·점 등을 지우고 찾는다
+  const DEPT_ALIAS = { "정신과": "정신건강의학과", "소아과": "소아청소년과", "마취과": "마취통증의학과", "방사선과": "영상의학과", "진단방사선과": "영상의학과", "일반외과": "외과", "산업의학과": "작업환경의학과", "임상병리과": "진단검사의학과", "통증의학과": "마취통증의학과" };
+  const normDept = (ko) => {
+    let k = String(ko).replace(/&#8228;/g, "").replace(/\([^)]*\)?/g, "").replace(/[()]/g, "").replace(/추가|외\d+과|등.*$/g, "")
+      .replace(/[\s.·．\-]/g, "").replace(/\d+개?과목?/g, "").trim();
+    return DEPT_ALIAS[k] || k;
+  };
   const dept = (ko) => {
-    if (lang === "ko") return ko;
-    const row = DEPT[ko];
+    const k = normDept(ko);
+    if (lang === "ko") return k || ko;
+    let row = DEPT[k];
+    if (!row) {
+      const key = Object.keys(DEPT).filter((d) => k.indexOf(d) >= 0).sort((a, b) => b.length - a.length)[0];
+      row = key && DEPT[key];
+    }
     return row ? row[DEPT_ORDER.indexOf(lang)] || row[0] : ko;
   };
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -391,7 +403,7 @@
       let sub = lang === "ko" ? typeLabel(p) + " · " + p.a : typeLabel(p) + " · " + p.n;
       let depts = "";
       if (cat === "medical" && p.x.d && p.x.d.length) {
-        const names = p.x.d.map((d) => (typeof d === "number" ? (meta.depts || [])[d] : d)).filter(Boolean).map(dept);
+        const names = [...new Set(p.x.d.map((d) => (typeof d === "number" ? (meta.depts || [])[d] : d)).filter(Boolean).map(dept))];
         depts = names.slice(0, 5).join(", ") + (names.length > 5 ? " +" + (names.length - 5) : "");
       }
       let badge = "";

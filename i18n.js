@@ -516,3 +516,27 @@ window.DEPT = {
     "t_park_park", "t_park_kids", "t_park_small", "t_park_neighborhood", "t_park_sports", "t_park_history", "t_park_culture", "t_park_waterside", "t_park_cemetery", "t_park_farm", "t_park_nature"];
   for (const l in L) K.forEach((k, i) => { window.I18N[l][k] = L[l][i]; });
 })();
+
+// 12/16 진료과목 추가 번역
+Object.assign(window.DEPT, {
+  "한방부인과": ["Korean medicine (women's health)", "韓方婦人科", "韩医妇科", "韓醫婦科", "Médecine coréenne (gynécologie)", "Medicina coreana (ginecología)", "Medicina coreana (ginecologia)", "Koreanische Medizin (Frauen)", "Корейская медицина (гинекология)"],
+  "한방소아과": ["Korean medicine (children)", "韓方小児科", "韩医儿科", "韓醫兒科", "Médecine coréenne (enfants)", "Medicina coreana (niños)", "Medicina coreana (crianças)", "Koreanische Medizin (Kinder)", "Корейская медицина (дети)"],
+  "한방안이비인후피부과": ["Korean medicine (eye, ENT, skin)", "韓方眼・耳鼻・皮膚科", "韩医眼耳鼻喉皮肤科", "韓醫眼耳鼻喉皮膚科", "Médecine coréenne (yeux, ORL, peau)", "Medicina coreana (ojos, ORL, piel)", "Medicina coreana (olhos, ORL, pele)", "Koreanische Medizin (Augen, HNO, Haut)", "Корейская медицина (глаза, ЛОР, кожа)"],
+  "한방신경정신과": ["Korean medicine (neuropsychiatry)", "韓方神経精神科", "韩医神经精神科", "韓醫神經精神科", "Médecine coréenne (neuropsychiatrie)", "Medicina coreana (neuropsiquiatría)", "Medicina coreana (neuropsiquiatria)", "Koreanische Medizin (Neuropsychiatrie)", "Корейская медицина (психоневрология)"],
+  "사상체질과": ["Sasang constitutional medicine", "四象体質科", "四象体质科", "四象體質科", "Médecine constitutionnelle Sasang", "Medicina constitucional Sasang", "Medicina constitucional Sasang", "Sasang-Konstitutionsmedizin", "Медицина Сасан"],
+  "침구과": ["Acupuncture & moxibustion", "鍼灸科", "针灸科", "針灸科", "Acupuncture et moxibustion", "Acupuntura y moxibustión", "Acupuntura e moxabustão", "Akupunktur & Moxibustion", "Иглорефлексотерапия"],
+  "한방재활의학과": ["Korean medicine (rehabilitation)", "韓方リハビリ科", "韩医康复科", "韓醫復健科", "Médecine coréenne (rééducation)", "Medicina coreana (rehabilitación)", "Medicina coreana (reabilitação)", "Koreanische Medizin (Reha)", "Корейская медицина (реабилитация)"],
+  "한방응급과": ["Korean medicine (emergency)", "韓方救急科", "韩医急诊科", "韓醫急診科", "Médecine coréenne (urgences)", "Medicina coreana (urgencias)", "Medicina coreana (emergência)", "Koreanische Medizin (Notfall)", "Корейская медицина (неотложная)"],
+  "구강내과": ["Oral medicine", "口腔内科", "口腔内科", "口腔內科", "Médecine buccale", "Medicina oral", "Medicina oral", "Orale Medizin", "Стоматология (терапия)"],
+  "예방치과": ["Preventive dentistry", "予防歯科", "预防牙科", "預防牙科", "Dentisterie préventive", "Odontología preventiva", "Odontologia preventiva", "Präventive Zahnmedizin", "Профилактическая стоматология"],
+  "영상치의학과": ["Dental radiology", "歯科放射線科", "口腔影像科", "口腔影像科", "Radiologie dentaire", "Radiología dental", "Radiologia odontológica", "Zahnärztliche Radiologie", "Стоматологическая рентгенология"],
+  "구강악안면방사선과": ["Dental radiology", "歯科放射線科", "口腔影像科", "口腔影像科", "Radiologie dentaire", "Radiología dental", "Radiologia odontológica", "Zahnärztliche Radiologie", "Стоматологическая рентгенология"],
+  "구강병리과": ["Oral pathology", "口腔病理科", "口腔病理科", "口腔病理科", "Pathologie buccale", "Patología oral", "Patologia oral", "Orale Pathologie", "Патология полости рта"],
+  "진단검사의학과": ["Laboratory medicine", "検査医学科", "检验医学科", "檢驗醫學科", "Biologie médicale", "Laboratorio clínico", "Medicina laboratorial", "Labormedizin", "Лабораторная диагностика"],
+  "병리과": ["Pathology", "病理科", "病理科", "病理科", "Anatomopathologie", "Patología", "Patologia", "Pathologie", "Патология"],
+  "핵의학과": ["Nuclear medicine", "核医学科", "核医学科", "核醫學科", "Médecine nucléaire", "Medicina nuclear", "Medicina nuclear", "Nuklearmedizin", "Ядерная медицина"],
+  "방사선종양학과": ["Radiation oncology", "放射線腫瘍科", "放射肿瘤科", "放射腫瘤科", "Radiothérapie", "Oncología radioterápica", "Radioterapia", "Strahlentherapie", "Лучевая терапия"],
+  "예방의학과": ["Preventive medicine", "予防医学科", "预防医学科", "預防醫學科", "Médecine préventive", "Medicina preventiva", "Medicina preventiva", "Präventivmedizin", "Профилактическая медицина"],
+  "작업환경의학과": ["Occupational medicine", "産業医学科", "职业医学科", "職業醫學科", "Médecine du travail", "Medicina del trabajo", "Medicina do trabalho", "Arbeitsmedizin", "Профпатология"],
+  "흉부외과": ["Thoracic surgery", "胸部外科", "胸外科", "胸腔外科", "Chirurgie thoracique", "Cirugía torácica", "Cirurgia torácica", "Thoraxchirurgie", "Торакальная хирургия"],
+});
