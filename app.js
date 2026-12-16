@@ -389,6 +389,11 @@
     }
     items.forEach((p) => {
       let sub = lang === "ko" ? typeLabel(p) + " · " + p.a : typeLabel(p) + " · " + p.n;
+      let depts = "";
+      if (cat === "medical" && p.x.d && p.x.d.length) {
+        const names = p.x.d.map((d) => (typeof d === "number" ? (meta.depts || [])[d] : d)).filter(Boolean).map(dept);
+        depts = names.slice(0, 5).join(", ") + (names.length > 5 ? " +" + (names.length - 5) : "");
+      }
       let badge = "";
       if (cat === "events") {
         const w = eventWhen(p.x);
@@ -398,7 +403,7 @@
       const li = document.createElement("li");
       li.dataset.i = p.i;
       li.innerHTML = `<span class="num" style="background:${c.hex}">${c.icon}</span>
-        <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${esc(sub)}</div></div>
+        <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
         <span class="li-dist">${fmtDist(p.d)}</span>`;
       li.addEventListener("click", () => { select(p); map.panTo([p.lon, p.lat]); openDetail(p); });
       ul.appendChild(li);

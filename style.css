@@ -133,3 +133,4 @@ h1 { font-size: 17px; margin: 0; }
 .conv { display: flex; justify-content: center; align-items: center; text-decoration: none; font-weight: 800; color: #fff; border: 0; min-height: 48px; }
 .conv.papago { background: #03c75a; }
 .conv.google { background: #1a73e8; }
+.li-dept { font-size: 12px; color: #b42318; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
