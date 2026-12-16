@@ -266,7 +266,7 @@
   async function refresh() {
     const my = ++seq;
     const c = catById(cat);
-    if (!map.isStyleLoaded() && !map.getSource("places")) { map.once("idle", refresh); return; }
+    if (!map.getSource("places") && !map.isStyleLoaded()) { setTimeout(refresh, 300); return; }
     setupLayers();
     paintColor(c.hex);
     let layer = cat;
