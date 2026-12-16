@@ -29,6 +29,8 @@
 
   // ---------- 언어 ----------
   function pickLang() {
+    const q = new URLSearchParams(location.search).get("lang");
+    if (q && I18N[q]) return q;
     const saved = store.get("knm-lang");
     if (saved && I18N[saved]) return saved;
     const navs = navigator.languages || [navigator.language || "en"];
