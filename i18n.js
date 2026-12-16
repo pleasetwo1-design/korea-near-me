@@ -540,3 +540,20 @@ Object.assign(window.DEPT, {
   "작업환경의학과": ["Occupational medicine", "産業医学科", "职业医学科", "職業醫學科", "Médecine du travail", "Medicina del trabajo", "Medicina do trabalho", "Arbeitsmedizin", "Профпатология"],
   "흉부외과": ["Thoracic surgery", "胸部外科", "胸外科", "胸腔外科", "Chirurgie thoracique", "Cirugía torácica", "Cirurgia torácica", "Thoraxchirurgie", "Торакальная хирургия"],
 });
+
+// 12/17 앱 안 브라우저 위치 안내
+(function () {
+  const add = {
+    en: ["This in-app browser can't share your location. Open in your phone's browser.", "Open in browser"],
+    ja: ["このアプリ内ブラウザでは現在地を使えません。スマホのブラウザで開いてください。", "ブラウザで開く"],
+    "zh-CN": ["此应用内浏览器无法获取位置。请用手机浏览器打开。", "用浏览器打开"],
+    "zh-TW": ["此應用程式內瀏覽器無法取得位置。請用手機瀏覽器開啟。", "用瀏覽器開啟"],
+    fr: ["Ce navigateur intégré ne peut pas partager votre position. Ouvrez la page dans votre navigateur.", "Ouvrir dans le navigateur"],
+    es: ["Este navegador integrado no puede compartir tu ubicación. Ábrelo en el navegador del móvil.", "Abrir en el navegador"],
+    pt: ["Este navegador do app não compartilha sua localização. Abra no navegador do celular.", "Abrir no navegador"],
+    de: ["Dieser In-App-Browser kann deinen Standort nicht teilen. Öffne die Seite im Browser.", "Im Browser öffnen"],
+    ru: ["Встроенный браузер не может определить местоположение. Откройте в браузере телефона.", "Открыть в браузере"],
+    ko: ["이 앱 안 브라우저에서는 위치를 찾을 수 없어요. 휴대폰 브라우저(크롬 등)로 열어 주세요.", "브라우저로 열기"],
+  };
+  for (const l in add) { window.I18N[l].loc_inapp = add[l][0]; window.I18N[l].open_browser = add[l][1]; }
+})();

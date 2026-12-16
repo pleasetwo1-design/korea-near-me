@@ -591,10 +591,35 @@
   }
 
   // ---------- 내 위치 ----------
+  // 인스타·스레드·카카오톡 등 앱 안 브라우저는 위치 권한을 못 묻는 경우가 많다
+  const UA = navigator.userAgent || "";
+  const IN_APP = /Instagram|Barcelona|Threads|FBAN|FBAV|FB_IAB|KAKAOTALK|Line\/|NAVER\(|DaumApps|everytimeApp|; wv\)/i.test(UA);
+  const IS_ANDROID = /Android/i.test(UA);
+  function openInBrowserUrl() {
+    const u = location.href;
+    if (IS_ANDROID) return "intent://" + u.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(u) + ";end";
+    return u;
+  }
+  function locFail() {
+    if (IN_APP) {
+      const h = document.getElementById("hint");
+      h.innerHTML = `${esc(t("loc_inapp"))} <a class="hint-btn" href="${esc(openInBrowserUrl())}" target="_blank" rel="noopener">${esc(t("open_browser"))}</a>`;
+      h.hidden = false;
+      setTimeout(() => hint(""), 12000);
+      return;
+    }
+    hint(t("loc_denied"));
+    setTimeout(() => hint(""), 6000);
+  }
   function locate() {
-    if (!navigator.geolocation) { hint(t("loc_denied")); return; }
+    if (!navigator.geolocation) { locFail(); return; }
     hint(t("locating"));
-    navigator.geolocation.getCurrentPosition((pos) => {
+    let done = false;
+    // 어떤 앱 브라우저는 성공도 실패도 알려 주지 않아서 직접 12초 제한을 둔다
+    const guard = setTimeout(() => { if (!done) { done = true; locFail(); } }, 12000);
+    const ok = (pos) => {
+      if (done && me) return;
+      done = true; clearTimeout(guard);
       me = [pos.coords.latitude, pos.coords.longitude];
       if (meMarker) meMarker.remove();
       const dot = document.createElement("div");
@@ -602,10 +627,16 @@
       meMarker = new maplibregl.Marker({ element: dot }).setLngLat([me[1], me[0]]).addTo(map);
       map.jumpTo({ center: [me[1], me[0]], zoom: 14 });
       hint("");
-    }, () => {
-      hint(t("loc_denied"));
-      setTimeout(() => hint(""), 5000);
-    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+    };
+    navigator.geolocation.getCurrentPosition(ok, (err) => {
+      // 정확도 높음으로 실패하면 한 번 더 (와이파이·기지국 위치)
+      if (err && err.code !== 1) {
+        navigator.geolocation.getCurrentPosition(ok, () => { if (!done) { done = true; clearTimeout(guard); locFail(); } },
+          { enableHighAccuracy: false, timeout: 8000, maximumAge: 300000 });
+        return;
+      }
+      if (!done) { done = true; clearTimeout(guard); locFail(); }
+    }, { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 });
   }
   document.getElementById("locate").addEventListener("click", locate);
 
