@@ -54,6 +54,8 @@ SOURCES = {
 # 앱 지도에 보이는 분류 (여러 원본을 하나로 합치기도 함)
 # 선택 항목: 실패해도 나머지는 저장 (파일 이름 후보를 차례로 시도)
 OPTIONAL = {
+    # 일반 숙박업(일반호텔·모텔·게스트하우스 등). 관광숙박업보다 훨씬 많음
+    "lodging": (["lodgings"], "tm"),
     "food": (["model_restaurant_info", "model_restaurants", "exemplary_restaurant_info",
               "good_restaurant_info", "model_restaurant"], "tm"),
 }
@@ -63,7 +65,7 @@ LAYERS = {
     "medical": ["clinic", "hospital"],
     "pharmacy": ["pharmacy"],
     "food": ["food"],
-    "stay": ["hotel", "hanok"],      # 간판 있는 호텔·호스텔 + 한옥체험
+    "stay": ["hotel", "lodging", "hanok"],  # 호텔·호스텔·모텔 + 한옥체험
     "homestay": ["homestay"],        # 가정집 민박 (앱에서 경고와 함께 따로 켜서 봄)
 }
 
@@ -232,6 +234,21 @@ def parse(kind, text):
                 rooms = (row.get("객실수") or "").strip()
                 if rooms.isdigit() and int(rooms) > 0:
                     item["x"]["rm"] = int(rooms)
+            elif kind == "lodging":
+                biz = " ".join((row.get(k) or "") for k in ("업태구분명", "위생업태명", "숙박업상세명")).strip()
+                low = name.lower()
+                if "생활" in biz or "콘도" in biz:
+                    t = "residence"
+                elif "호스텔" in name or "게스트" in name or "hostel" in low or "guest" in low:
+                    t = "hostel"
+                elif "호텔" in biz or "호텔" in name or "hotel" in low:
+                    t = "hotel"
+                else:
+                    t = "motel"
+                item["x"]["t"] = t
+                rooms = (row.get("객실수") or row.get("한실수") or "").strip()
+                if rooms.isdigit() and int(rooms) > 0:
+                    item["x"]["rm"] = int(rooms)
             elif kind in ("homestay", "hanok", "restaurant"):
                 en = (row.get("영문상호명") or "").strip()
                 if en:
@@ -258,12 +275,14 @@ def drop_outliers(items, km=25):
         if not g or len(arr) < 5:
             keep.extend(arr)
             continue
+        # 광역시의 구는 작아서 8 km, 그 밖의 시·군은 넓어서 25 km 기준
+        lim = 8 if g.startswith(("서울", "부산", "대구", "인천", "광주", "대전", "울산")) and not g.endswith("군") else km
         mlat = statistics.median(i["lat"] for i in arr)
         mlon = statistics.median(i["lon"] for i in arr)
         for it in arr:
             dy = (it["lat"] - mlat) * 111
             dx = (it["lon"] - mlon) * 88
-            if (dx * dx + dy * dy) ** 0.5 > km:
+            if (dx * dx + dy * dy) ** 0.5 > lim:
                 dropped += 1
             else:
                 keep.append(it)
@@ -416,6 +435,16 @@ def main():
     if failed and not args.local:
         log(f"일부 실패({', '.join(failed)}) - 기존 데이터를 그대로 둡니다.")
         sys.exit(1)
+    # 관광숙박업과 일반 숙박업에 같은 곳이 둘 다 있으면 하나만 (이름 같고 300 m 안)
+    if places.get("lodging") and places.get("hotel"):
+        seen = defaultdict(list)
+        for h in places["hotel"]:
+            seen[h["n"].replace(" ", "")].append((h["lat"], h["lon"]))
+        before = len(places["lodging"])
+        places["lodging"] = [it for it in places["lodging"] if not any(
+            abs(it["lat"] - a) < 0.003 and abs(it["lon"] - b) < 0.003
+            for a, b in seen.get(it["n"].replace(" ", ""), []))]
+        log(f"  일반 숙박업 중복 제외 {before - len(places['lodging'])}곳")
     write_layers(places)
     log("완료")
 

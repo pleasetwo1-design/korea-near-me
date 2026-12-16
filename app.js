@@ -71,7 +71,8 @@
   function applyMapLang() {
     if (!map.isStyleLoaded()) return;
     for (const l of map.getStyle().layers) {
-      if (l.type === "symbol" && l.layout && l.layout["text-field"]) {
+      // 지명(name)을 쓰는 글자만 바꾼다. 도로 번호 표지판(ref)은 그대로 둔다
+      if (l.type === "symbol" && l.layout && l.layout["text-field"] && JSON.stringify(l.layout["text-field"]).indexOf("name") >= 0) {
         try { map.setLayoutProperty(l.id, "text-field", labelExpr()); } catch (e) { /* 무시 */ }
       }
     }
@@ -96,6 +97,7 @@
     document.getElementById("tagline").textContent = t("tagline");
     document.getElementById("locate").textContent = "◎ " + t("near_me");
     document.getElementById("helpBtn").textContent = "💬 " + t("help_btn");
+    document.getElementById("sosBtn").textContent = "🚨 SOS";
     document.getElementById("gnoteText").textContent = t("gmap_note");
     document.getElementById("gnoteOk").textContent = t("ok");
     document.getElementById("gnote").hidden = store.get("knm-gnote") === "1";
@@ -189,10 +191,17 @@
     return 2 * R * Math.asin(Math.sqrt(s));
   }
   const fmtDist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km");
+  // 번호 기준점: 내 위치가 화면에 있으면 내 위치, 아니면 기준점을 고정해 두고
+  // 확대·축소나 조금 움직였을 때는 번호가 바뀌지 않게 한다 (기준점이 화면 밖으로 나가면 새로 잡음)
+  let anchor = null;
   const origin = () => {
     if (me && inBox(viewBox(0), me[0], me[1])) return me;
-    const c = map.getCenter();
-    return [c.lat, c.lng];
+    const box = viewBox(-0.15);
+    if (!anchor || !inBox(box, anchor[0], anchor[1])) {
+      const c = map.getCenter();
+      anchor = [c.lat, c.lng];
+    }
+    return anchor;
   };
   function clearMarkers() { markers.forEach((m) => m.remove()); markers = []; }
 
@@ -233,7 +242,7 @@
       el.className = "pin";
       el.title = p.n;
       el.innerHTML = `<span style="background:${c.hex}">${i + 1}</span>`;
-      el.addEventListener("click", (ev) => { ev.stopPropagation(); openDetail(p); });
+      el.addEventListener("click", (ev) => { ev.stopPropagation(); focusItem(i); });
       markers.push(new maplibregl.Marker({ element: el }).setLngLat([p.lon, p.lat]).addTo(map));
     });
     renderList(top, all.length);
@@ -303,6 +312,16 @@
       li.addEventListener("click", () => { map.panTo([p.lon, p.lat]); openDetail(p); });
       ul.appendChild(li);
     });
+  }
+
+  // 지도 번호를 누르면 목록에서 그 장소를 찾아 보여 줌 (목록을 한 번 더 누르면 상세)
+  function focusItem(i) {
+    const li = document.querySelectorAll("#list li")[i];
+    if (!li) return;
+    document.querySelectorAll("#list li.on").forEach((x) => x.classList.remove("on"));
+    li.classList.add("on");
+    li.scrollIntoView({ behavior: "smooth", block: "nearest" });
+    markers.forEach((m, k) => m.getElement().classList.toggle("on", k === i));
   }
 
   // ---------- 상세 ----------
@@ -391,6 +410,22 @@
     document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
   }
   document.getElementById("helpBtn").addEventListener("click", openPhrases);
+
+  // ---------- 긴급(범죄·사고) ----------
+  function openSos() {
+    const steps = ["theft", "assault", "passport", "overcharge"];
+    document.getElementById("phraseList").innerHTML = `<h2>🚨 ${esc(t("sos_title"))}</h2>
+      <a class="btn sos-call" href="tel:112">📞 112 <small>${esc(t("sos_112"))}</small></a>
+      <a class="btn sos-call amb" href="tel:119">🚑 119 <small>${esc(t("sos_119"))}</small></a>
+      <a class="btn sos-call info" href="tel:1330">🗣️ 1330 <small>${esc(t("sos_1330"))}</small></a>
+      <p class="lead">${esc(t("sos_note"))}</p>
+      ${steps.map((k) => `<details class="sos-step"><summary>${esc(t("sos_" + k))}</summary><p>${esc(t("sos_" + k + "_do"))}</p></details>`).join("")}
+      <button class="phrase-item" type="button" data-ph="police"><span>👮</span><span>${esc(t("sos_card"))}</span></button>
+      <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
+    document.getElementById("phrases").hidden = false;
+    document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
+  }
+  document.getElementById("sosBtn").addEventListener("click", openSos);
   document.getElementById("gnoteOk").addEventListener("click", () => {
     store.set("knm-gnote", "1");
     document.getElementById("gnote").hidden = true;
