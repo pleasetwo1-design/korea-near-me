@@ -557,3 +557,20 @@ Object.assign(window.DEPT, {
   };
   for (const l in add) { window.I18N[l].loc_inapp = add[l][0]; window.I18N[l].open_browser = add[l][1]; }
 })();
+
+// 12/17 도보 원·위치 차단 안내
+(function () {
+  const add = {
+    en: ["{n} min walk", "To allow: browser menu → Settings → Site settings → Location → allow this site."],
+    ja: ["徒歩{n}分", "許可するには：ブラウザのメニュー → 設定 → サイトの設定 → 位置情報 → このサイトを許可。"],
+    "zh-CN": ["步行{n}分钟", "开启方法：浏览器菜单 → 设置 → 网站设置 → 位置 → 允许本网站。"],
+    "zh-TW": ["步行{n}分鐘", "開啟方法：瀏覽器選單 → 設定 → 網站設定 → 位置 → 允許本網站。"],
+    fr: ["{n} min à pied", "Pour autoriser : menu du navigateur → Paramètres → Paramètres des sites → Position → autoriser ce site."],
+    es: ["{n} min a pie", "Para permitir: menú del navegador → Configuración → Configuración de sitios → Ubicación → permitir este sitio."],
+    pt: ["{n} min a pé", "Para permitir: menu do navegador → Configurações → Configurações do site → Local → permitir este site."],
+    de: ["{n} Min. zu Fuß", "Erlauben: Browsermenü → Einstellungen → Website-Einstellungen → Standort → diese Website erlauben."],
+    ru: ["{n} мин пешком", "Как разрешить: меню браузера → Настройки → Настройки сайтов → Местоположение → разрешить этот сайт."],
+    ko: ["걸어서 {n}분", "허용 방법: 브라우저 메뉴 → 설정 → 사이트 설정 → 위치 → 이 사이트 허용."],
+  };
+  for (const l in add) { window.I18N[l].walk_min = add[l][0]; window.I18N[l].loc_howto = add[l][1]; }
+})();

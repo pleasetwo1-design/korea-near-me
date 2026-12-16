@@ -115,6 +115,7 @@
     document.getElementById("locate").textContent = "◎ " + t("near_me");
     document.getElementById("helpBtn").textContent = "💬 " + t("help_btn");
     document.getElementById("sosBtn").textContent = "🚨 SOS";
+    if (typeof drawWalkRings === "function" && me) drawWalkRings();
     document.getElementById("gnoteText").textContent = t("gmap_note");
     document.getElementById("gnoteOk").textContent = t("ok");
     document.getElementById("gnote").hidden = store.get("knm-gnote") === "1";
@@ -337,6 +338,12 @@
     renderList(all.slice(0, listN), all.length);
   }
 
+  // 나라 코드(SG, GB...) → 고른 언어의 나라 이름
+  function countryName(code) {
+    try { return new Intl.DisplayNames([lang === "zh-CN" ? "zh-Hans" : lang === "zh-TW" ? "zh-Hant" : lang], { type: "region" }).of(String(code).toUpperCase()) || code; }
+    catch (e) { return code; }
+  }
+
   // ---------- 이름·종류 ----------
   function typeLabel(p) {
     const x = p.x || {};
@@ -346,7 +353,7 @@
       case "park": return t("t_park_" + (x.t || "park"));
       case "police": return t("t_pol_" + (x.t || "police"));
       case "office": return t("t_off_" + (x.t || "cityhall"));
-      case "embassy": return t("t_embassy") + (x.c ? " · " + x.c : "");
+      case "embassy": return t("t_embassy") + (x.c ? " · " + countryName(x.c) : "");
       case "events": return t(x.k === "festival" ? "t_festival" : "t_event");
       case "food": return x.f ? foodType(x.f) : t("t_food");
       default: return t("t_" + p.cat.id);
@@ -402,7 +409,7 @@
       ul.appendChild(back);
     }
     items.forEach((p) => {
-      let sub = lang === "ko" ? typeLabel(p) + " · " + p.a : typeLabel(p) + " · " + p.n;
+      let sub = [typeLabel(p), lang === "ko" ? p.a : p.n].filter((v) => v && String(v).trim()).join(" · ");
       let depts = "";
       if (cat === "medical" && p.x.d && p.x.d.length) {
         const names = [...new Set(p.x.d.map((d) => (typeof d === "number" ? (meta.depts || [])[d] : d)).filter(Boolean).map(dept))];
@@ -600,6 +607,30 @@
     if (IS_ANDROID) return "intent://" + u.replace(/^https?:\/\//, "") + "#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=" + encodeURIComponent(u) + ";end";
     return u;
   }
+  // 내 위치 둘레에 걸어서 5·10·15분 원 (걷는 속도 약 80 m/분, 직선거리 기준)
+  const WALK = [[5, 400], [10, 800], [15, 1200]];
+  function circle(lat, lon, r) {
+    const pts = [], dLat = r / 111320, dLon = r / (111320 * Math.cos(lat * Math.PI / 180));
+    for (let k = 0; k <= 64; k++) { const a = (k / 64) * 2 * Math.PI; pts.push([lon + dLon * Math.cos(a), lat + dLat * Math.sin(a)]); }
+    return pts;
+  }
+  function drawWalkRings() {
+    if (!me) return;
+    if (!map.getSource("walk") && !map.isStyleLoaded()) { setTimeout(drawWalkRings, 400); return; }
+    const rings = WALK.map(([m, r]) => ({ type: "Feature", properties: { m }, geometry: { type: "LineString", coordinates: circle(me[0], me[1], r) } }));
+    const labels = WALK.map(([m, r]) => ({ type: "Feature", properties: { label: "🚶 " + t("walk_min").replace("{n}", m) },
+      geometry: { type: "Point", coordinates: [me[1], me[0] + r / 111320] } }));
+    const data = { type: "FeatureCollection", features: rings.concat(labels) };
+    if (map.getSource("walk")) { map.getSource("walk").setData(data); return; }
+    map.addSource("walk", { type: "geojson", data });
+    const before = map.getLayer("places-group") ? "places-group" : undefined;
+    map.addLayer({ id: "walk-ring", type: "line", source: "walk", filter: ["==", ["geometry-type"], "LineString"],
+      paint: { "line-color": "#0f6fff", "line-width": 2, "line-opacity": 0.55, "line-dasharray": [2, 2] } }, before);
+    map.addLayer({ id: "walk-label", type: "symbol", source: "walk", filter: ["==", ["geometry-type"], "Point"],
+      layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": true },
+      paint: { "text-color": "#0f4fbf", "text-halo-color": "#fff", "text-halo-width": 2 } }, before);
+  }
+
   function locFail() {
     if (IN_APP) {
       const h = document.getElementById("hint");
@@ -608,8 +639,8 @@
       setTimeout(() => hint(""), 12000);
       return;
     }
-    hint(t("loc_denied"));
-    setTimeout(() => hint(""), 6000);
+    hint(t("loc_denied") + " " + t("loc_howto"));
+    setTimeout(() => hint(""), 12000);
   }
   function locate() {
     if (!navigator.geolocation) { locFail(); return; }
@@ -626,6 +657,7 @@
       dot.className = "me-dot";
       meMarker = new maplibregl.Marker({ element: dot }).setLngLat([me[1], me[0]]).addTo(map);
       map.jumpTo({ center: [me[1], me[0]], zoom: 14 });
+      drawWalkRings();
       hint("");
     };
     navigator.geolocation.getCurrentPosition(ok, (err) => {
