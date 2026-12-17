@@ -628,10 +628,10 @@
     map.addSource("walk", { type: "geojson", data });
     const before = map.getLayer("places-group") ? "places-group" : undefined;
     map.addLayer({ id: "walk-ring", type: "line", source: "walk", filter: ["==", ["geometry-type"], "LineString"],
-      paint: { "line-color": "#0f6fff", "line-width": 2, "line-opacity": 0.55, "line-dasharray": [2, 2] } }, before);
+      paint: { "line-color": "#0f6fff", "line-width": 1.2, "line-opacity": 0.28, "line-dasharray": [2, 2] } }, before);
     map.addLayer({ id: "walk-label", type: "symbol", source: "walk", filter: ["==", ["geometry-type"], "Point"],
-      layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": true },
-      paint: { "text-color": "#0f4fbf", "text-halo-color": "#fff", "text-halo-width": 2 } }, before);
+      layout: { "text-field": ["get", "label"], "text-font": ["Noto Sans Bold"], "text-size": 11, "text-allow-overlap": true },
+      paint: { "text-color": "#0f4fbf", "text-opacity": 0.6, "text-halo-color": "#fff", "text-halo-width": 2, "text-halo-blur": 1 } }, before);
   }
 
   function locFail() {
