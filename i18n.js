@@ -574,3 +574,22 @@ Object.assign(window.DEPT, {
   };
   for (const l in add) { window.I18N[l].walk_min = add[l][0]; window.I18N[l].loc_howto = add[l][1]; }
 })();
+
+// 12/18 관공서 → 은행 ATM
+(function () {
+  const L = {
+    //       분류, ATM, 은행(ATM 있음)
+    en: ["ATMs", "ATM", "Bank (ATM)"],
+    ja: ["ATM", "ATM", "銀行（ATMあり）"],
+    "zh-CN": ["ATM", "ATM", "银行（有ATM）"],
+    "zh-TW": ["ATM", "ATM", "銀行（有ATM）"],
+    fr: ["Distributeurs", "Distributeur", "Banque (distributeur)"],
+    es: ["Cajeros", "Cajero automático", "Banco (cajero)"],
+    pt: ["Caixas eletrônicos", "Caixa eletrônico", "Banco (caixa eletrônico)"],
+    de: ["Geldautomaten", "Geldautomat", "Bank (Geldautomat)"],
+    ru: ["Банкоматы", "Банкомат", "Банк (банкомат)"],
+    ko: ["ATM", "ATM", "은행(ATM)"],
+  };
+  const K = ["cat_atm", "t_atm_atm", "t_atm_bank"];
+  for (const l in L) if (window.I18N[l]) K.forEach((k, i) => { window.I18N[l][k] = L[l][i]; });
+})();

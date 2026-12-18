@@ -1,4 +1,4 @@
-"""OpenStreetMap(오버패스)에서 경찰서·지구대, 관공서(시청·구청·주민센터), 대사관 위치를 받아 지도 타일로 저장.
+"""OpenStreetMap(오버패스)에서 경찰서·지구대, 은행 ATM, 대사관 위치를 받아 지도 타일로 저장.
 공공데이터에는 전국 경찰관서 좌표가 없어서 OSM을 쓴다(영어 등 외국어 이름도 같이 들어 있음).
 실패하면 기존 데이터를 그대로 둔다."""
 import json
@@ -19,7 +19,7 @@ ENDPOINTS = ["https://overpass-api.de/api/interpreter", "https://overpass.kumi.s
              "https://overpass.private.coffee/api/interpreter"]
 LAYERS = {
     "police": ['nwr["amenity"="police"](area.k);'],
-    "office": ['nwr["amenity"="townhall"](area.k);'],
+    "atm": ['nwr["amenity"="atm"](area.k);', 'nwr["amenity"="bank"]["atm"="yes"](area.k);'],
     "embassy": ['nwr["amenity"="embassy"](area.k);', 'nwr["office"="diplomatic"](area.k);'],
 }
 LANG_TAGS = ["en", "ja", "zh", "zh-Hans", "zh-Hant", "fr", "es", "pt", "de", "ru"]
@@ -53,11 +53,8 @@ def kind_of(layer, tg):
     if layer == "police":
         n = tg.get("name", "")
         return "station" if n.endswith("경찰서") else ("box" if ("지구대" in n or "파출소" in n or "치안센터" in n) else "police")
-    if layer == "office":
-        n = tg.get("name", "")
-        if "주민센터" in n or "행정복지센터" in n or n.endswith("동사무소"):
-            return "community"
-        return "cityhall"
+    if layer == "atm":
+        return "bank" if tg.get("amenity") == "bank" else "atm"
     return "embassy"
 
 
@@ -72,6 +69,8 @@ def build(layer, parts):
     for e in els:
         tg = e.get("tags", {})
         name = tg.get("name:ko") or tg.get("name")
+        if layer == "atm":  # ATM은 이름 없는 곳이 많아 운영 은행 이름으로 대신하고, 그것도 없으면 "ATM"
+            name = name or tg.get("brand:ko") or tg.get("brand") or tg.get("operator:ko") or tg.get("operator") or "ATM"
         lat = e.get("lat") or (e.get("center") or {}).get("lat")
         lon = e.get("lon") or (e.get("center") or {}).get("lon")
         if not name or lat is None or not (33 <= lat <= 38.7 and 124.5 <= lon <= 132):
@@ -87,7 +86,7 @@ def build(layer, parts):
         if layer == "embassy" and tg.get("country"):
             x["c"] = tg["country"]
         addr = tg.get("addr:full") or " ".join(v for v in (tg.get("addr:city"), tg.get("addr:district"), tg.get("addr:street"), tg.get("addr:housenumber")) if v)
-        en = nm.get("en") or tg.get("name:en") or roman(name)
+        en = nm.get("en") or tg.get("name:en") or tg.get("brand:en") or tg.get("operator:en") or ("ATM" if name == "ATM" else roman(name))
         tiles[tile_key(lat, lon)].append([round(lat, 5), round(lon, 5), name, en, addr,
                                           tg.get("phone") or tg.get("contact:phone") or "", x])
         n += 1
@@ -111,11 +110,13 @@ def build(layer, parts):
     return True
 
 
-def main():
+def main(only=None):
     for layer, parts in LAYERS.items():
+        if only and layer not in only:
+            continue
         build(layer, parts)
         time.sleep(5)
 
 
 if __name__ == "__main__":
-    main()
+    main(sys.argv[1:] or None)  # 예: python build_osm.py atm  → ATM만 새로 받기

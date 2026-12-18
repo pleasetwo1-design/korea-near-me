@@ -230,7 +230,7 @@ def build_parks():
 def main():
     build_toilets()
     build_parks()
-    try:  # 경찰서·관공서·대사관 (OpenStreetMap)
+    try:  # 경찰서·ATM·대사관 (OpenStreetMap)
         import build_osm  # noqa: E402
         build_osm.main()
     except Exception as e:  # noqa: BLE001
