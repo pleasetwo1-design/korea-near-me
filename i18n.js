@@ -137,7 +137,7 @@ window.I18N = {
     cat_wifi: "Gratis-WLAN", cat_medical: "Praxen & Kliniken", cat_pharmacy: "Apotheken",
     cat_restaurant: "Touristenrestaurants", cat_stay: "Gästehäuser",
     near_me: "In meiner Nähe", locating: "Standort wird ermittelt…",
-    loc_denied: "Standort ist aus. Zeige Zentrum von Seoul. Verschiebe die Karte, um zu suchen.",
+    loc_denied: "Standort ist aus. Das Zentrum von Seoul wird angezeigt. Verschieben Sie die Karte, um zu suchen.",
     zoom_in: "Hineinzoomen, um Orte zu sehen", no_results: "Keine Orte der gewählten Kategorien in der Nähe.",
     nearby: "In der Nähe", call: "Anrufen", directions: "Route", show_driver: "Dem Taxifahrer zeigen",
     driver_note: "Bitte bringen Sie mich zu diesem Ort.", close: "Schließen", ssid: "Netzwerkname",
@@ -262,7 +262,7 @@ window.DEPT = {
       f_korean: "Koreanisch", f_chinese: "Chinesisch", f_japanese: "Japanisch", f_western: "Westlich", f_snack: "Imbiss", f_buffet: "Buffet",
       nearest: "Die {n} nächsten", now_on: "Läuft", no_events: "Hier gibt es in den nächsten 90 Tagen keine Feste oder Events.", open_hours: "Öffnungszeiten", accessible: "Rollstuhlgerecht", diaper: "Wickeltisch",
       dates: "Datum", time: "Uhrzeit", place: "Ort", fee: "Eintritt", about: "Beschreibung (Koreanisch)", menu: "Hauptgerichte (Koreanisch)", translate: "Übersetzen", website: "Website",
-      tagline: "WLAN, Ärzte & Apotheken in der Nähe" },
+      tagline: "Kostenloses WLAN, Ärzte & Apotheken in der Nähe" },
     ru: { cat_toilet: "Туалеты", cat_events: "Фестивали и события", cat_food: "Рестораны", t_toilet: "Общественный туалет", t_festival: "Фестиваль", t_event: "Событие", t_food: "Ресторан",
       f_korean: "Корейская", f_chinese: "Китайская", f_japanese: "Японская", f_western: "Европейская", f_snack: "Закусочная", f_buffet: "Шведский стол",
       nearest: "Ближайшие {n}", now_on: "Сейчас", no_events: "Здесь нет фестивалей и событий в ближайшие 90 дней.", open_hours: "Часы работы", accessible: "Доступно для колясок", diaper: "Пеленальный столик",
@@ -278,15 +278,15 @@ window.DEPT = {
 // 12/15 추가 2: 부탁 카드·지도 연결
 (function () {
   const add = {
-    en: { help_btn: "Ask", help_title: "Show to a Korean", help_note: "Pick a situation. A big Korean sentence appears — show it to staff or someone nearby.", help_show: "👆 Show this screen to a Korean nearby", copy_ko: "Copy Korean name", copied: "Copied" },
-    ja: { help_btn: "頼む", help_title: "韓国人に見せる", help_note: "場面を選ぶと韓国語の文が大きく表示されます。店員や近くの人に見せてください。", help_show: "👆 この画面を近くの韓国人に見せてください", copy_ko: "韓国語名をコピー", copied: "コピーしました" },
-    "zh-CN": { help_btn: "求助", help_title: "给韩国人看", help_note: "选择场景后会显示大号韩语句子，给店员或旁边的人看即可。", help_show: "👆 请把这个画面给附近的韩国人看", copy_ko: "复制韩语名称", copied: "已复制" },
-    "zh-TW": { help_btn: "求助", help_title: "給韓國人看", help_note: "選擇情境後會顯示大字韓文句子，給店員或旁邊的人看即可。", help_show: "👆 請把這個畫面給附近的韓國人看", copy_ko: "複製韓文名稱", copied: "已複製" },
-    fr: { help_btn: "Aide", help_title: "Montrer à un Coréen", help_note: "Choisissez une situation : une phrase en coréen s'affiche en grand. Montrez-la au personnel ou à quelqu'un à côté.", help_show: "👆 Montrez cet écran à un Coréen à proximité", copy_ko: "Copier le nom coréen", copied: "Copié" },
-    es: { help_btn: "Ayuda", help_title: "Mostrar a un coreano", help_note: "Elige una situación y aparecerá una frase grande en coreano. Muéstrala al personal o a alguien cerca.", help_show: "👆 Muestra esta pantalla a un coreano cercano", copy_ko: "Copiar nombre en coreano", copied: "Copiado" },
-    pt: { help_btn: "Ajuda", help_title: "Mostrar a um coreano", help_note: "Escolha uma situação e aparecerá uma frase grande em coreano. Mostre aos funcionários ou a alguém por perto.", help_show: "👆 Mostre esta tela a um coreano por perto", copy_ko: "Copiar nome em coreano", copied: "Copiado" },
-    de: { help_btn: "Hilfe", help_title: "Einem Koreaner zeigen", help_note: "Wähle eine Situation – ein großer koreanischer Satz erscheint. Zeig ihn dem Personal oder jemandem in der Nähe.", help_show: "👆 Zeig diesen Bildschirm einem Koreaner in der Nähe", copy_ko: "Koreanischen Namen kopieren", copied: "Kopiert" },
-    ru: { help_btn: "Помощь", help_title: "Показать корейцу", help_note: "Выберите ситуацию — появится крупная фраза на корейском. Покажите её персоналу или прохожему.", help_show: "👆 Покажите этот экран корейцу рядом", copy_ko: "Копировать название по-корейски", copied: "Скопировано" },
+    en: { help_btn: "Ask", help_title: "Show to a Korean", help_note: "Pick a situation. A big Korean sentence appears — show it to staff or someone nearby.", help_show: "👆 Show this screen to a Korean nearby", copy_ko: "Copy Korean name & address", copied: "Copied" },
+    ja: { help_btn: "頼む", help_title: "韓国人に見せる", help_note: "場面を選ぶと韓国語の文が大きく表示されます。店員や近くの人に見せてください。", help_show: "👆 この画面を近くの韓国人に見せてください", copy_ko: "韓国語の名前・住所をコピー", copied: "コピーしました" },
+    "zh-CN": { help_btn: "求助", help_title: "给韩国人看", help_note: "选择场景后会显示大号韩语句子，给店员或旁边的人看即可。", help_show: "👆 请把这个画面给附近的韩国人看", copy_ko: "复制韩语名称和地址", copied: "已复制" },
+    "zh-TW": { help_btn: "求助", help_title: "給韓國人看", help_note: "選擇情境後會顯示大字韓文句子，給店員或旁邊的人看即可。", help_show: "👆 請把這個畫面給附近的韓國人看", copy_ko: "複製韓文名稱和地址", copied: "已複製" },
+    fr: { help_btn: "Aide", help_title: "Montrer à un Coréen", help_note: "Choisissez une situation : une phrase en coréen s'affiche en grand. Montrez-la au personnel ou à quelqu'un à côté.", help_show: "👆 Montrez cet écran à un Coréen à proximité", copy_ko: "Copier le nom et l'adresse en coréen", copied: "Copié" },
+    es: { help_btn: "Ayuda", help_title: "Mostrar a un coreano", help_note: "Elige una situación y aparecerá una frase grande en coreano. Muéstrala al personal o a alguien cerca.", help_show: "👆 Muestra esta pantalla a un coreano cercano", copy_ko: "Copiar nombre y dirección en coreano", copied: "Copiado" },
+    pt: { help_btn: "Ajuda", help_title: "Mostrar a um coreano", help_note: "Escolha uma situação e aparecerá uma frase grande em coreano. Mostre aos funcionários ou a alguém por perto.", help_show: "👆 Mostre esta tela a um coreano por perto", copy_ko: "Copiar nome e endereço em coreano", copied: "Copiado" },
+    de: { help_btn: "Hilfe", help_title: "Einem Koreaner zeigen", help_note: "Wählen Sie eine Situation – ein großer koreanischer Satz erscheint. Zeigen Sie ihn dem Personal oder jemandem in der Nähe.", help_show: "👆 Zeigen Sie diesen Bildschirm einem Koreaner in der Nähe", copy_ko: "Koreanischen Namen & Adresse kopieren", copied: "Kopiert" },
+    ru: { help_btn: "Помощь", help_title: "Показать корейцу", help_note: "Выберите ситуацию — появится крупная фраза на корейском. Покажите её персоналу или прохожему.", help_show: "👆 Покажите этот экран корейцу рядом", copy_ko: "Копировать название и адрес по-корейски", copied: "Скопировано" },
     ko: { help_btn: "부탁 카드", help_title: "한국인에게 보여주기", help_note: "상황을 고르면 한국어 문장이 크게 나옵니다. (외국인 손님용 화면)", help_show: "", copy_ko: "이름·주소 복사", copied: "복사됨" },
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
@@ -302,7 +302,7 @@ window.DEPT = {
     fr: { gmap_note: "Astuce : en Corée, Google Maps n'affiche actuellement que les itinéraires en transports en commun, pas à pied ni en voiture. À pied, utilisez Naver Map ou Kakao Map (boutons sur chaque lieu).", ok: "Compris" },
     es: { gmap_note: "Consejo: en Corea, Google Maps actualmente solo da rutas en transporte público, no a pie ni en coche. Para caminar, usa Naver Map o Kakao Map (botones en cada lugar).", ok: "Entendido" },
     pt: { gmap_note: "Dica: na Coreia, o Google Maps atualmente só mostra rotas de transporte público, não a pé nem de carro. Para caminhar, use o Naver Map ou o Kakao Map (botões em cada local).", ok: "Entendi" },
-    de: { gmap_note: "Tipp: In Korea zeigt Google Maps derzeit nur Routen mit öffentlichen Verkehrsmitteln – keine Fuß- oder Autorouten. Zu Fuß nutzt du Naver Map oder Kakao Map (Buttons bei jedem Ort).", ok: "Verstanden" },
+    de: { gmap_note: "Tipp: In Korea zeigt Google Maps derzeit nur Routen mit öffentlichen Verkehrsmitteln – keine Fuß- oder Autorouten. Zu Fuß nutzen Sie Naver Map oder Kakao Map (Buttons bei jedem Ort).", ok: "Verstanden" },
     ru: { gmap_note: "Совет: в Корее Google Карты сейчас показывают только маршруты на общественном транспорте — без пеших и автомобильных. Для прогулок используйте Naver Map или Kakao Map (кнопки у каждого места).", ok: "Понятно" },
     ko: { gmap_note: "안내: 한국에서는 현재 구글 지도로 대중교통 길찾기만 되고 도보·자동차 길찾기는 안 됩니다. 걸어갈 때는 네이버 지도나 카카오맵을 쓰세요(장소마다 버튼이 있습니다).", ok: "확인" },
   };
@@ -551,7 +551,7 @@ Object.assign(window.DEPT, {
     fr: ["Ce navigateur intégré ne peut pas partager votre position. Ouvrez la page dans votre navigateur.", "Ouvrir dans le navigateur"],
     es: ["Este navegador integrado no puede compartir tu ubicación. Ábrelo en el navegador del móvil.", "Abrir en el navegador"],
     pt: ["Este navegador do app não compartilha sua localização. Abra no navegador do celular.", "Abrir no navegador"],
-    de: ["Dieser In-App-Browser kann deinen Standort nicht teilen. Öffne die Seite im Browser.", "Im Browser öffnen"],
+    de: ["Dieser In-App-Browser kann Ihren Standort nicht teilen. Öffnen Sie die Seite im Browser.", "Im Browser öffnen"],
     ru: ["Встроенный браузер не может определить местоположение. Откройте в браузере телефона.", "Открыть в браузере"],
     ko: ["이 앱 안 브라우저에서는 위치를 찾을 수 없어요. 휴대폰 브라우저(크롬 등)로 열어 주세요.", "브라우저로 열기"],
   };
