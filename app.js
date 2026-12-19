@@ -499,6 +499,9 @@
         <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
         ${p.cat.id === "stay" && agoda && x.t !== "homestay" ? `<a class="btn primary" href="${agoda}" target="_blank" rel="noopener sponsored">🏨 ${esc(t("book_agoda"))}</a>` : ""}
         ${p.cat.id === "stay" ? `<a class="btn" href="${roomSearch}" target="_blank" rel="noopener">🔎 ${esc(t("check_rooms"))}</a>` : ""}
+        ${p.cat.id === "stay" && lang !== "ko" ? `<button class="btn" type="button" id="btnRoomCard">🛏️ ${esc(((PHRASES.find((x) => x.id === "room") || {}).title || [])[pIdx()] || "Room for tonight?")}</button>
+        <a class="btn" href="tel:1330">🗣️ 1330 ${esc(t("sos_1330"))}</a>
+        <div class="row aff-note" style="grid-column:1/-1">${esc(t("sos_interp_do"))}</div>` : ""}
         ${needTr ? `<a class="btn" href="${trLink(trText)}" target="_blank" rel="noopener">🌐 ${esc(t("translate"))}</a>` : ""}
         ${x.url && /^https?:/.test(x.url) ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">🔗 ${esc(t("website"))}</a>` : ""}
         ${p.cat.id === "stay" && agoda && x.t !== "homestay" ? `<div class="row aff-note">${esc(t("aff_note"))}</div>` : ""}
@@ -507,6 +510,8 @@
     document.getElementById("detail").hidden = false;
     document.getElementById("btnClose").onclick = closeDetail;
     document.getElementById("btnDriver").onclick = () => openDriver(p);
+    const rc = document.getElementById("btnRoomCard"); // 12/20 사장님: 말이 안 통하는 숙소 직원에게 보여줄 카드
+    if (rc) rc.onclick = () => showPhrase("room");
     document.getElementById("btnCopy").onclick = (ev) => copyText(p.n + "\n" + p.a, ev.currentTarget);
   }
   function copyText(text, btn) {
@@ -585,8 +590,11 @@
   document.getElementById("phrases").addEventListener("click", (e) => {
     if (e.target.id === "phrases") { document.getElementById("phrases").hidden = true; return; }
     const b = e.target.closest(".phrase-item");
-    if (!b) return;
-    const ph = PHRASES.find((x) => x.id === b.dataset.ph);
+    if (b) showPhrase(b.dataset.ph);
+  });
+  function showPhrase(id) {
+    const ph = PHRASES.find((x) => x.id === id);
+    if (!ph) return;
     const i = pIdx();
     document.getElementById("driverBox").innerHTML = `<div style="font-size:34px">${ph.icon}</div>
       <div class="addr" style="font-size:26px;font-weight:800;white-space:pre-line">${esc(ph.ko)}</div>
@@ -595,7 +603,7 @@
       <div class="btns"><button class="btn wide" type="button" id="driverClose">${esc(t("close"))}</button></div>`;
     document.getElementById("driver").hidden = false;
     document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; };
-  });
+  }
   function closeDetail() { document.getElementById("detail").hidden = true; }
   document.getElementById("detail").addEventListener("click", (e) => { if (e.target.id === "detail") closeDetail(); });
 
