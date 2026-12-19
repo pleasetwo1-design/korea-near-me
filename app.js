@@ -3,8 +3,10 @@
 (function () {
   "use strict";
 
-  // 숙소 예약 제휴 ID. 아고다 파트너 가입 후 받은 숫자(cid)를 넣으면 숙소 화면에 예약 버튼이 나온다. 비어 있으면 버튼 숨김.
-  const AFF = { agodaCid: "" };
+  // 숙소 예약 제휴. 아고다 제휴는 CJ를 거쳐 가입한다(12/20 확인). CJ에서 받은 딥링크 앞부분
+  // (예: https://www.anrdoezrs.net/click-<PID>-<AID>?url=)을 agodaCj에 넣으면 숙소 화면에 예약 버튼이 나온다.
+  // 비어 있으면 버튼 숨김.
+  const AFF = { agodaCj: "" };
 
   const CATS = [
     { id: "wifi", icon: "📶", hex: "#0f6fff" },
@@ -480,7 +482,7 @@
     // 네이버는 작은 업소 이름은 못 찾는 경우가 많아, 도로명 주소(층·호수·괄호 뺀 것)로 검색
     const roadAddr = (p.a || "").split(",")[0].replace(/\(.*$/, "").replace(/\s+/g, " ").replace(/\s+\d+층.*$/, "").trim();
     const naver = `https://map.naver.com/p/search/${encodeURIComponent(roadAddr || p.n)}`;
-    const agoda = AFF.agodaCid ? `https://www.agoda.com/search?textToSearch=${encodeURIComponent(p.n)}&cid=${encodeURIComponent(AFF.agodaCid)}` : "";
+    const agoda = AFF.agodaCj ? AFF.agodaCj + encodeURIComponent(`https://www.agoda.com/search?textToSearch=${encodeURIComponent(p.n)}`) : "";
     const roomSearch = `https://www.google.com/search?q=${encodeURIComponent((p.r && p.r !== p.n ? p.r + " " : "") + p.n + " " + roadAddr)}`;
     document.getElementById("detailCard").innerHTML = `
       <span class="badge" style="background:${p.cat.hex}">${esc(typeLabel(p))}</span>
