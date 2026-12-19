@@ -72,8 +72,20 @@ LAYERS = {
     "homestay": ["homestay"],        # 가정집 민박 (앱에서 경고와 함께 따로 켜서 봄)
 }
 
-# 숙소 지도에서 빼는 이름(12/20 사장님: 여관·여인숙 제외)
-NO_STAY_WORDS = ("여관", "여인숙")
+# 숙소 지도에서 빼는 곳(12/20 사장님: 낡은 시설일 확률이 높은 곳 제외, 모텔은 남김)
+NO_STAY_WORDS = ("여관", "여인숙", "무인텔")
+
+
+def bad_stay(it):
+    n = re.sub(r"[\(\[].*$", "", it["n"].replace(" ", ""))
+    t = (it.get("x") or {}).get("t")
+    if any(w in it["n"] for w in NO_STAY_WORDS):
+        return True
+    if t == "motel" and (n.endswith("장") or "파크" in n):  # 옛 '○○장'·'○○파크' 모텔
+        return True
+    if t == "residence" and re.search(r"\d+\s*호", it["n"]):  # 호실 하나씩 올린 생활숙박
+        return True
+    return False
 
 # 의료기관 종류 → 영문 코드 (앱에서 각 언어로 번역)
 MED_TYPE = {
@@ -458,7 +470,7 @@ def main():
     for k in ("hotel", "lodging", "hanok"):
         if places.get(k):
             before = len(places[k])
-            places[k] = [it for it in places[k] if not any(w in it["n"] for w in NO_STAY_WORDS)]
+            places[k] = [it for it in places[k] if not bad_stay(it)]
             log(f"  {k} 여관·여인숙 제외 {before - len(places[k])}곳")
     write_layers(places)
     log("완료")
