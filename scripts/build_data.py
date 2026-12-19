@@ -251,7 +251,7 @@ def parse(kind, text):
                     t = "hotel"
                 else:
                     t = "motel"
-                if "여인숙" in biz:  # 12/20 사장님: 여관·여인숙은 숙소에서 뺌
+                if "여인숙" in biz or t == "motel":  # 12/20 사장님: 여관·여인숙·모텔은 숙소에서 뺌
                     continue
                 item["x"]["t"] = t
                 rooms = (row.get("객실수") or row.get("한실수") or "").strip()
