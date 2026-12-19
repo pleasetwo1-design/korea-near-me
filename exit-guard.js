@@ -3,36 +3,42 @@
 (function () {
   "use strict";
   const T = {
-    ko: ["앱을 종료할까요?", "취소", "종료"],
-    en: ["Close the app?", "Cancel", "Close"],
-    ja: ["アプリを閉じる？", "キャンセル", "閉じる"],
-    "zh-CN": ["关闭应用？", "取消", "关闭"],
-    "zh-TW": ["要關閉這個應用程式嗎？", "取消", "關閉"],
-    fr: ["Fermer l'application ?", "Annuler", "Fermer"],
-    es: ["¿Cerrar la aplicación?", "Cancelar", "Cerrar"],
-    pt: ["Fechar o aplicativo?", "Cancelar", "Fechar"],
-    de: ["Die App schließen?", "Abbrechen", "Schließen"],
-    ru: ["Закрыть приложение?", "Отменить", "Закрыть"],
+    ko: ["앱을 종료할까요?", "취소", "종료", "뒤로가기를 한 번 더 누르면 종료됩니다"],
+    en: ["Close the app?", "Cancel", "Close", "Tap Back once more to exit."],
+    ja: ["アプリを閉じる？", "キャンセル", "閉じる", "もう一度「戻る」を押すと終了します"],
+    "zh-CN": ["关闭应用？", "取消", "关闭", "再按一次“返回”即可退出"],
+    "zh-TW": ["要關閉這個應用程式嗎？", "取消", "關閉", "再按一次「返回」即可結束"],
+    fr: ["Fermer l'application ?", "Annuler", "Fermer", "Appuyez encore une fois sur « Retour » pour quitter."],
+    es: ["¿Cerrar la aplicación?", "Cancelar", "Cerrar", "Pulsa «Atrás» una vez más para salir."],
+    pt: ["Fechar o aplicativo?", "Cancelar", "Fechar", "Toque em “Voltar” mais uma vez para sair."],
+    de: ["Die App schließen?", "Abbrechen", "Schließen", "Noch einmal auf „Zurück“ tippen, um die App zu beenden."],
+    ru: ["Закрыть приложение?", "Отменить", "Закрыть", "Нажмите «Назад» ещё раз, чтобы выйти."],
   };
   const OVERLAYS = ["driver", "phrases", "detail"]; // 위에 뜨는 순서대로
   const words = () => T[document.documentElement.lang] || T[(document.documentElement.lang || "").slice(0, 2)] || T.en;
 
-  // ⑤ 플레이 앱(TWA)이나 홈 화면 설치로 켰을 때만. 첫 로드의 referrer는 뒤에 사라지므로 탭 동안 기억한다.
+  // ⑤ 휴대폰이면 모두(12/20 공통 기준 변경: 설치형만이 아님). 플레이 앱(TWA)·설치 앱은 데스크톱 모드여도 포함.
+  // 첫 로드의 referrer는 뒤에 사라지므로 탭 동안 기억한다.
   const KEY = "knm-installed";
   try { if (/^android-app:/.test(document.referrer)) sessionStorage.setItem(KEY, "1"); } catch (e) { /* 무시 */ }
   const installed = () => {
     try { if (sessionStorage.getItem(KEY) === "1") return true; } catch (e) { /* 무시 */ }
     return !!(window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches));
   };
-  if (!installed()) return;
+  const phone = () => /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
+    (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || "")); // 아이패드 데스크톱 모드
+  if (!installed() && !phone()) return;
 
   const GUARD = "knmBackGuard";
   let armed = !!(history.state && history.state[GUARD]);
   let leaving = false;
   let box = null;
+  let hint = null;
+  let exitReady = false; // ⑥ '종료'가 안 먹힌 폰: 안내를 띄운 동안은 다음 뒤로가기를 그대로 보내 종료되게 한다
+  let hintTimer = 0;
   // 크롬은 손길 없이 쌓은 기록을 뒤로가기에서 건너뛰므로, 화면을 누를 때 보호용 기록을 쌓는다(입찰AI와 같은 방식).
   function arm() {
-    if (armed || leaving) return;
+    if (armed || leaving || exitReady) return;
     try { history.pushState(Object.assign({}, history.state || {}, { [GUARD]: true }), ""); armed = true; } catch (e) { /* 무시 */ }
   }
   function hideBox() { if (box) box.hidden = true; }
@@ -47,6 +53,21 @@
     };
     step();
     setTimeout(() => { try { window.close(); } catch (e) { /* 무시 */ } }, 1800);
+    setTimeout(() => { if (document.visibilityState !== "hidden") showHint(); }, 2300); // ⑥ 그래도 안 꺼졌으면 안내
+  }
+  function showHint() {
+    leaving = false;
+    exitReady = true;
+    if (!hint) {
+      hint = document.createElement("div");
+      hint.className = "exit-hint";
+      hint.setAttribute("role", "status");
+      document.body.appendChild(hint);
+    }
+    hint.textContent = words()[3];
+    hint.hidden = false;
+    clearTimeout(hintTimer);
+    hintTimer = setTimeout(() => { hint.hidden = true; exitReady = false; }, 3000); // 3초 안에 안 누르면 원래대로
   }
   function showBox() {
     const w = words();
@@ -69,6 +90,7 @@
   function onPop() {
     armed = false;
     if (leaving) return;
+    if (exitReady) { history.back(); return; } // ⑥ 안내 뒤 한 번 더 → 남은 기록도 넘겨 종료
     if (box && !box.hidden) { hideBox(); return; } // ① 팝업이 떠 있으면 팝업만 닫기
     for (const id of OVERLAYS) {                     // 열린 창은 그 창만 닫기
       const el = document.getElementById(id);

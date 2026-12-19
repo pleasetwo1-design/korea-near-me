@@ -22,7 +22,7 @@ h1 { font-size: 17px; margin: 0; }
 .mapwrap { position: relative; flex: 1 1 55%; min-height: 240px; }
 #map { position: absolute; inset: 0; }
 .locate { position: absolute; right: 12px; bottom: 14px; z-index: 500; min-height: 40px; padding: 10px 14px; border-radius: 999px; border: 0; background: #fff; box-shadow: 0 2px 10px rgba(0,0,0,.2); font-size: 14px; font-weight: 600; cursor: pointer; }
-.hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 500; background: rgba(22,32,46,.85); color: #fff; padding: 7px 12px; border-radius: 999px; font-size: 13px; max-width: 90%; text-align: center; }
+.hint { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 500; background: rgba(22,32,46,.85); color: #fff; padding: 7px 12px; border-radius: 999px; font-size: 13px; max-width: 90%; text-align: center; word-break: keep-all; width: max-content; }
 
 .sheet { flex: 1 1 45%; overflow-y: auto; background: #fff; border-top: 1px solid var(--line); }
 .sheet-head { display: flex; justify-content: space-between; padding: 12px 16px 6px; font-size: 15px; }
@@ -54,7 +54,7 @@ h1 { font-size: 17px; margin: 0; }
 .btn.wide { grid-column: 1 / -1; }
 
 .driver { align-items: center; background: rgba(0,0,0,.75); }
-.driver-box { background: #fff; width: 92%; max-width: 560px; border-radius: 18px; padding: 26px 22px; text-align: center; }
+.driver-box { background: #fff; width: 92%; max-width: 560px; border-radius: 18px; padding: 26px 22px; text-align: center; word-break: keep-all; width: max-content; }
 .driver-box .big { font-size: 30px; font-weight: 800; margin: 8px 0; word-break: keep-all; }
 .driver-box .addr { font-size: 22px; line-height: 1.45; word-break: keep-all; }
 .driver-box .note { font-size: 20px; margin-top: 18px; color: var(--blue); font-weight: 700; }
@@ -158,3 +158,5 @@ h1 { font-size: 17px; margin: 0; }
 .exit-btns button { flex: 1; height: 48px; border-radius: 8px; font-size: 16px; font-weight: 700; cursor: pointer; }
 .exit-no { background: #fff; color: #111; border: 1px solid #d0d0d0; }
 .exit-yes { background: var(--blue); color: #fff; border: 1px solid var(--blue); }
+.exit-hint { position: fixed; left: 50%; bottom: 72px; transform: translateX(-50%); z-index: 3001; max-width: calc(100% - 32px); padding: 12px 16px; border-radius: 8px; background: rgba(20,20,20,.88); color: #fff; font-size: 15px; line-height: 1.4; text-align: center; word-break: keep-all; width: max-content; }
+.exit-hint[hidden] { display: none; }
