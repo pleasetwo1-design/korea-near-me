@@ -593,3 +593,20 @@ Object.assign(window.DEPT, {
   const K = ["cat_atm", "t_atm_atm", "t_atm_bank"];
   for (const l in L) if (window.I18N[l]) K.forEach((k, i) => { window.I18N[l][k] = L[l][i]; });
 })();
+
+// 12/20 숙소 예약 제휴 링크(아고다). 문구는 DeepL 번역
+(function () {
+  const L = {
+    en: ["Book on Agoda", "Booking links may earn us a small commission. Your price stays the same."],
+    ja: ["Agodaで予約する", "予約リンクから予約いただくと、当サイトに少額の手数料が入る場合があります。お客様の支払額に変更はありません。"],
+    "zh-CN": ["在Agoda上预订", "通过预订链接，我们可能会获得少量佣金。您支付的价格保持不变。"],
+    "zh-TW": ["透過 Agoda 預訂", "透過預訂連結進行預訂，我們可能會獲得一小筆佣金。您支付的價格維持不變。"],
+    fr: ["Réserver sur Agoda", "Les liens de réservation peuvent nous rapporter une petite commission. Le prix reste le même pour vous."],
+    es: ["Reservar en Agoda", "Los enlaces de reserva pueden generarnos una pequeña comisión. El precio para usted sigue siendo el mismo."],
+    pt: ["Reserve na Agoda", "Os links de reserva podem nos render uma pequena comissão. O preço para você continua o mesmo."],
+    de: ["Auf Agoda buchen", "Über Buchungslinks erhalten wir möglicherweise eine kleine Provision. Der Preis für Sie bleibt unverändert."],
+    ru: ["Забронировать на Agoda", "Ссылки на бронирование могут принести нам небольшую комиссию. Цена для вас останется прежней."],
+    ko: ["아고다에서 예약하기", "예약 링크를 통해 저희가 소정의 수수료를 받을 수 있습니다. 내시는 가격은 같습니다."],
+  };
+  for (const l in L) if (window.I18N[l]) { window.I18N[l].book_agoda = L[l][0]; window.I18N[l].aff_note = L[l][1]; }
+})();

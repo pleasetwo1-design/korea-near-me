@@ -3,6 +3,9 @@
 (function () {
   "use strict";
 
+  // 숙소 예약 제휴 ID. 아고다 파트너 가입 후 받은 숫자(cid)를 넣으면 숙소 화면에 예약 버튼이 나온다. 비어 있으면 버튼 숨김.
+  const AFF = { agodaCid: "" };
+
   const CATS = [
     { id: "wifi", icon: "📶", hex: "#0f6fff" },
     { id: "toilet", icon: "🚻", hex: "#0e9aa7" },
@@ -477,6 +480,7 @@
     // 네이버는 작은 업소 이름은 못 찾는 경우가 많아, 도로명 주소(층·호수·괄호 뺀 것)로 검색
     const roadAddr = (p.a || "").split(",")[0].replace(/\(.*$/, "").replace(/\s+/g, " ").replace(/\s+\d+층.*$/, "").trim();
     const naver = `https://map.naver.com/p/search/${encodeURIComponent(roadAddr || p.n)}`;
+    const agoda = AFF.agodaCid ? `https://www.agoda.com/search?textToSearch=${encodeURIComponent(p.n)}&cid=${encodeURIComponent(AFF.agodaCid)}` : "";
     const roomSearch = `https://www.google.com/search?q=${encodeURIComponent((p.r && p.r !== p.n ? p.r + " " : "") + p.n + " " + roadAddr)}`;
     document.getElementById("detailCard").innerHTML = `
       <span class="badge" style="background:${p.cat.hex}">${esc(typeLabel(p))}</span>
@@ -491,9 +495,11 @@
         <a class="btn" href="${naver}" target="_blank" rel="noopener">🧭 Naver Map</a>
         <button class="btn" type="button" id="btnCopy">📋 ${esc(t("copy_ko"))}</button>
         <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
+        ${p.cat.id === "stay" && agoda && x.t !== "homestay" ? `<a class="btn primary" href="${agoda}" target="_blank" rel="noopener sponsored">🏨 ${esc(t("book_agoda"))}</a>` : ""}
         ${p.cat.id === "stay" ? `<a class="btn" href="${roomSearch}" target="_blank" rel="noopener">🔎 ${esc(t("check_rooms"))}</a>` : ""}
         ${needTr ? `<a class="btn" href="${trLink(trText)}" target="_blank" rel="noopener">🌐 ${esc(t("translate"))}</a>` : ""}
         ${x.url && /^https?:/.test(x.url) ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">🔗 ${esc(t("website"))}</a>` : ""}
+        ${p.cat.id === "stay" && agoda && x.t !== "homestay" ? `<div class="row aff-note">${esc(t("aff_note"))}</div>` : ""}
         <button class="btn wide" type="button" id="btnClose">${esc(t("close"))}</button>
       </div>`;
     document.getElementById("detail").hidden = false;
