@@ -428,7 +428,7 @@ window.DEPT = {
       sos_passport: "여권 분실", sos_passport_do: "경찰(112 또는 지구대)에 분실 신고를 하고 확인서를 받은 뒤 자국 대사관에 연락하세요.",
       sos_overcharge: "바가지요금 (택시·가게)", sos_overcharge_do: "영수증을 받고 택시 번호나 가게 이름을 적어 1330에 신고하세요.",
       sos_card: "경찰에게 보여주기: 신고·통역 필요",
-      t_motel: "모텔·여관", t_residence: "생활숙박" },
+      t_motel: "모텔", t_residence: "생활숙박" },
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
 })();
