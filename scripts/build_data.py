@@ -72,6 +72,9 @@ LAYERS = {
     "homestay": ["homestay"],        # 가정집 민박 (앱에서 경고와 함께 따로 켜서 봄)
 }
 
+# 숙소 지도에서 빼는 이름(12/20 사장님: 여관·여인숙 제외)
+NO_STAY_WORDS = ("여관", "여인숙")
+
 # 의료기관 종류 → 영문 코드 (앱에서 각 언어로 번역)
 MED_TYPE = {
     "의원": "clinic", "치과의원": "dental", "한의원": "kmed",
@@ -248,6 +251,8 @@ def parse(kind, text):
                     t = "hotel"
                 else:
                     t = "motel"
+                if "여인숙" in biz:  # 12/20 사장님: 여관·여인숙은 숙소에서 뺌
+                    continue
                 item["x"]["t"] = t
                 rooms = (row.get("객실수") or row.get("한실수") or "").strip()
                 if rooms.isdigit() and int(rooms) > 0:
@@ -449,6 +454,12 @@ def main():
             abs(it["lat"] - a) < 0.003 and abs(it["lon"] - b) < 0.003
             for a, b in seen.get(it["n"].replace(" ", ""), []))]
         log(f"  일반 숙박업 중복 제외 {before - len(places['lodging'])}곳")
+    # 12/20 사장님 지시: 숙소에서 여관·여인숙은 뺀다(이름 기준, 여인숙은 업태로도)
+    for k in ("hotel", "lodging", "hanok"):
+        if places.get(k):
+            before = len(places[k])
+            places[k] = [it for it in places[k] if not any(w in it["n"] for w in NO_STAY_WORDS)]
+            log(f"  {k} 여관·여인숙 제외 {before - len(places[k])}곳")
     write_layers(places)
     log("완료")
 
