@@ -139,13 +139,13 @@ h1 { font-size: 17px; margin: 0; }
 @media (max-width: 400px) {
   .top { gap: 6px; padding-left: 12px; padding-right: 10px; }
   .brand .logo { display: none; }
-  h1 { font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  h1 { font-size: 14px; letter-spacing: -0.2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .top-actions { gap: 5px; }
   .sos-btn, .help-btn { padding: 6px 7px; font-size: 13px; }
-  #lang { max-width: 78px; padding: 6px 2px; font-size: 13px; }
+  #lang { max-width: 72px; padding: 6px 2px; font-size: 13px; }
 }
 @media (max-width: 370px) {
-  h1 { font-size: 14px; }
-  #lang { max-width: 70px; }
+  h1 { font-size: 13px; }
+  #lang { max-width: 66px; }
   .sos-btn, .help-btn { padding: 6px 6px; }
 }
