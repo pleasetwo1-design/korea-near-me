@@ -291,7 +291,9 @@
     }
   }
   function paintColor(hex) {
-    for (const id of ["places-group", "grid-group", "places-one"]) if (map.getLayer(id)) map.setPaintProperty(id, "circle-color", hex);
+    for (const id of ["places-group", "grid-group"]) if (map.getLayer(id)) map.setPaintProperty(id, "circle-color", hex);
+    // 닫힌 곳(영업시간 밖)은 회색
+    if (map.getLayer("places-one")) map.setPaintProperty("places-one", "circle-color", ["case", ["==", ["get", "s"], 1], CLOSED_HEX, hex]);
   }
   function select(p) {
     if (map.getLayer("places-sel")) map.setFilter("places-sel", ["==", ["get", "i"], p ? p.i : -1]);
@@ -346,7 +348,8 @@
     const all = [];
     for (const r of rows) {
       if (!inBox(box, r[0], r[1])) continue;
-      all.push({ cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x: r[6] || {}, d: distM(o, [r[0], r[1]]) });
+      const x = r[6] || {};
+      all.push({ cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x, d: distM(o, [r[0], r[1]]), shut: openNow(x) === false });
     }
     all.sort((a, b) => a.d - b.d);
     all.forEach((p, i) => { p.i = i; });
@@ -354,7 +357,7 @@
     listN = PAGE;
     map.getSource("grid").setData(EMPTY);
     map.getSource("places").setData({ type: "FeatureCollection", features: all.map((p) => ({
-      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i } })) });
+      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i, s: p.shut ? 1 : 0 } })) });
     select(null);
     renderList(all.slice(0, listN), all.length);
   }
@@ -364,6 +367,20 @@
     try { return new Intl.DisplayNames([lang === "zh-CN" ? "zh-Hans" : lang === "zh-TW" ? "zh-Hant" : lang], { type: "region" }).of(String(code).toUpperCase()) || code; }
     catch (e) { return code; }
   }
+
+  // ---------- 지금 이용 가능? (한국 시간 기준, 모르면 null) ----------
+  function openNow(x) {
+    const o = x && x.o;
+    if (!o) return null;
+    if (/24\s*시간|24h/i.test(o)) return true;
+    const m = o.match(/(\d{1,2})\s*:\s*(\d{2})\s*[~\-]\s*(\d{1,2})\s*:\s*(\d{2})/);
+    if (!m) return null;
+    const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
+    if (a === b) return true;
+    const k = new Date(Date.now() + 9 * 3600e3), now = k.getUTCHours() * 60 + k.getUTCMinutes();
+    return a < b ? now >= a && now < b : now >= a || now < b;
+  }
+  const CLOSED_HEX = "#9aa0a6";
 
   // ---------- 이름·종류 ----------
   function typeLabel(p) {
@@ -444,7 +461,8 @@
       }
       const li = document.createElement("li");
       li.dataset.i = p.i;
-      li.innerHTML = `<span class="num" style="background:${c.hex}">${c.icon}</span>
+      if (p.shut) { li.classList.add("shut"); badge = `<span class="shut-tag">${esc(t("closed_now"))}</span>` + badge; }
+      li.innerHTML = `<span class="num" style="background:${p.shut ? CLOSED_HEX : c.hex}">${c.icon}</span>
         <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
         <span class="li-dist">${fmtDist(p.d)}</span>`;
       li.addEventListener("click", () => { select(p); map.panTo([p.lon, p.lat]); openDetail(p); });
@@ -467,7 +485,7 @@
     if (p.cat.id === "wifi") {
       if (x.ssid) extra += row(t("ssid"), esc(x.ssid));
     } else if (p.cat.id === "toilet") {
-      if (x.o) extra += row(t("open_hours"), esc(x.o));
+      if (x.o) extra += row(t("open_hours"), esc(x.o) + (openNow(x) === false ? ` <span class="shut-tag">${esc(t("closed_now"))}</span>` : ""));
       const tags = [x.h ? t("accessible") : "", x.b ? t("diaper") : ""].filter(Boolean);
       if (tags.length) extra += `<div class="tags">${tags.map((s) => `<span>${esc(s)}</span>`).join("")}</div>`;
     } else if (p.cat.id === "medical" && x.d && x.d.length) {
