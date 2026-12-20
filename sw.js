@@ -1,5 +1,5 @@
 // 설치형 웹앱용 최소 서비스워커: 화면 파일만 저장해 두고, 데이터는 항상 새로 받는다
-const CACHE = "knm-v1";
+const CACHE = "knm-v2";
 self.addEventListener("install", (e) => { self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(self.clients.claim()); });
 self.addEventListener("fetch", (e) => {

@@ -37,12 +37,12 @@
   let exitReady = false; // ⑥ '종료'가 안 먹힌 폰: 안내를 띄운 동안은 다음 뒤로가기를 그대로 보내 종료되게 한다
   let hintTimer = 0;
   // 크롬은 손길 없이 쌓은 기록을 뒤로가기에서 건너뛰므로, 화면을 누를 때 보호용 기록을 쌓는다(입찰AI와 같은 방식).
-  function arm() {
+  let arm = function () {
     if (armed || leaving || exitReady) return;
     try { history.pushState(Object.assign({}, history.state || {}, { [GUARD]: true }), ""); armed = true; } catch (e) { /* 무시 */ }
   }
   function hideBox() { if (box) box.hidden = true; }
-  function leave() {
+  let leave = function () {
     leaving = true;
     hideBox();
     let tries = 0;
@@ -55,7 +55,7 @@
     setTimeout(() => { try { window.close(); } catch (e) { /* 무시 */ } }, 1800);
     setTimeout(() => { if (document.visibilityState !== "hidden") showHint(); }, 2300); // ⑥ 그래도 안 꺼졌으면 안내
   }
-  function showHint() {
+  let showHint = function () {
     leaving = false;
     exitReady = true;
     if (!hint) {
@@ -79,7 +79,7 @@
       document.body.appendChild(box);
       box.addEventListener("click", (e) => { if (e.target === box) hideBox(); });
       box.querySelector(".exit-no").onclick = hideBox;
-      box.querySelector(".exit-yes").onclick = leave;
+      box.querySelector(".exit-yes").onclick = () => leave();
     }
     box.querySelector(".exit-q").textContent = w[0];
     box.querySelector(".exit-no").textContent = w[1];
@@ -97,6 +97,37 @@
       if (el && !el.hidden) { el.hidden = true; return; }
     }
     showBox();                                       // 첫 화면이면 종료 확인
+  }
+  // 12/20 앱출시 기준: CloseWatcher를 먼저 쓴다(안드로이드 크롬 120+). 손길 없이도 1개는 만들 수 있어서
+  // 앱을 켜자마자 누른 뒤로가기도 잡힌다. 지원하지 않는 브라우저만 아래 history 방식을 쓴다.
+  if (typeof window.CloseWatcher === "function") {
+    let cw = null;
+    const watch = () => {
+      if (cw || leaving || exitReady) return;
+      try { cw = new CloseWatcher(); cw.onclose = onClose; } catch (e) { cw = null; }
+    };
+    const onClose = () => {
+      cw = null;
+      if (leaving || exitReady) return;            // 종료 중이거나 '한 번 더' 안내 중이면 그대로 나가게 둔다
+      watch();                                     // 다음 뒤로가기도 잡도록 바로 다시 만든다
+      if (box && !box.hidden) { hideBox(); return; }
+      for (const id of OVERLAYS) {
+        const el = document.getElementById(id);
+        if (el && !el.hidden) { el.hidden = true; return; }
+      }
+      showBox();
+    };
+    arm = () => {};                                // history 기록은 쌓지 않는다
+    const baseLeave = leave;
+    leave = () => { if (cw) { cw.destroy(); cw = null; } baseLeave(); };
+    const baseHint = showHint;
+    showHint = () => {
+      baseHint();
+      setTimeout(watch, 3100);                     // 안내가 사라지면 다시 지킨다
+    };
+    ["touchend", "pointerup", "click", "keydown"].forEach((n) => window.addEventListener(n, watch, true));
+    watch();
+    return;
   }
   ["touchend", "pointerup", "click", "keydown"].forEach((n) => window.addEventListener(n, arm, true));
   window.addEventListener("popstate", onPop);
