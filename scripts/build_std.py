@@ -184,6 +184,33 @@ def _num(r, k):
         return 0
 
 
+# 지하철역 화장실(서울교통공사 전화 02-6110·02-6311)은 이름이 '서울(1)', '명동'처럼 역 이름만 있다
+# → '서울역 1호선', '명동역'으로 바꾼다(12/20 사장님)
+METRO_TEL = ("02-6110", "02-6311")
+
+
+def station_name(name, tel, rom=None):
+    import re
+    from build_data import roman
+    if not tel or not tel.startswith(METRO_TEL):
+        return None
+    m = re.match(r"^([^()]+?)\s*((?:\([^()]*\))*)\s*$", name)
+    if not m:
+        return None
+    base = re.sub(r"\s+", "", m.group(1))
+    parts = re.findall(r"\(([^()]*)\)", m.group(2))
+    line = parts.pop(0) if parts and parts[0].isdigit() else ""
+    ko = base if base.endswith("역") else base + "역"
+    rom = re.sub(r"\s+", "", re.sub(r"\(.*$", "", rom or "")).removesuffix("-yeok").removesuffix("yeok")
+    en = (rom[:1].upper() + rom[1:] if rom else roman(base[:-1] if base.endswith("역") else base)) + " Station"
+    if line:
+        ko += f" {line}호선"
+        en += f" Line {line}"
+    if parts:
+        ko += " (" + ", ".join(parts) + ")"
+    return ko, en
+
+
 def toilet_row(r):
     from build_data import roman
     name = pick(r, "TOILET_NM")
@@ -194,7 +221,10 @@ def toilet_row(r):
         x["h"] = 1
     if pick(r, "DIPERS_EXCHG_POSI"):
         x["b"] = 1
-    return [name, roman(name), pick(r, "RDNMADR", "LNMADR"), phone(r.get("PHONE_NUMBER")), x]
+    tel = phone(r.get("PHONE_NUMBER"))
+    st = station_name(name, tel)  # 지하철 화장실: '서울(1)' → '서울역 1호선'
+    ko, en = st if st else (name, roman(name))
+    return [ko, en, pick(r, "RDNMADR", "LNMADR"), tel, x]
 
 
 # 공원 종류 → 앱 번역 코드
