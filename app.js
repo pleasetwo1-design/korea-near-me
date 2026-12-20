@@ -144,10 +144,22 @@
     }).join("");
   }
 
+  // 버튼별 누른 횟수만 센다(12/20 사장님 승인). 날짜·버튼 이름·횟수만 저장, 사람·기기·위치는 보내지 않음
+  function tap(k) {
+    try {
+      fetch("https://klelhueyneigfkmankcn.supabase.co/rest/v1/rpc/knm_tap", {
+        method: "POST", keepalive: true, credentials: "omit",
+        headers: { "Content-Type": "application/json", apikey: "sb_publishable_hhkxVSZ6nx06vwa-WFswoQ_6QlCIQ5w" },
+        body: JSON.stringify({ k }),
+      }).catch(() => {});
+    } catch (e) { /* 무시 */ }
+  }
+
   document.getElementById("cats").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
     if (!b || b.dataset.cat === cat) return;
     cat = b.dataset.cat;
+    tap("cat:" + cat);
     store.set("knm-cat", cat);
     renderCats();
     b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
@@ -156,6 +168,7 @@
 
   document.getElementById("lang").addEventListener("change", (e) => {
     lang = e.target.value;
+    tap("lang:" + lang.toLowerCase());
     store.set("knm-lang", lang);
     renderText();
     applyMapLang();
