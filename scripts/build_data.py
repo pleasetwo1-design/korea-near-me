@@ -473,6 +473,12 @@ def main():
             places[k] = [it for it in places[k] if not bad_stay(it)]
             log(f"  {k} 여관·여인숙 제외 {before - len(places[k])}곳")
     write_layers(places)
+    # 12/21: 병원·약국 진료시간 붙이기(데이터 팀 국립중앙의료원 파일, 없으면 건너뜀)
+    try:
+        import build_hours
+        build_hours.main(build_hours.DEFAULT)
+    except Exception as e:  # noqa: BLE001
+        log(f"  진료시간 붙이기 실패(지도는 그대로): {e}")
     log("완료")
 
 

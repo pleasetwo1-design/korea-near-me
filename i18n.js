@@ -614,16 +614,16 @@ Object.assign(window.DEPT, {
 // 12/21 추가: 이름 검색(벤치마킹 1, 사장님 승인)
 (function () {
   const add = {
-    en: { search_ph: "Search by name or address", search_none: "No matches nearby. Try another spelling.", search_n: "{n} found" },
-    ja: { search_ph: "名前・住所で検索", search_none: "近くに見つかりません。別のつづりで試してください。", search_n: "{n}件見つかりました" },
-    "zh-CN": { search_ph: "按名称或地址搜索", search_none: "附近没有结果，请换个拼写试试。", search_n: "找到 {n} 处" },
-    "zh-TW": { search_ph: "依名稱或地址搜尋", search_none: "附近沒有結果，請換個拼法試試。", search_n: "找到 {n} 處" },
-    fr: { search_ph: "Rechercher par nom ou adresse", search_none: "Aucun résultat à proximité. Essayez une autre orthographe.", search_n: "{n} résultats" },
-    es: { search_ph: "Buscar por nombre o dirección", search_none: "No hay resultados cerca. Prueba otra forma de escribirlo.", search_n: "{n} resultados" },
-    pt: { search_ph: "Buscar por nome ou endereço", search_none: "Nada encontrado por perto. Tente outra grafia.", search_n: "{n} resultados" },
-    de: { search_ph: "Nach Name oder Adresse suchen", search_none: "In der Nähe nichts gefunden. Andere Schreibweise versuchen.", search_n: "{n} Treffer" },
-    ru: { search_ph: "Поиск по названию или адресу", search_none: "Рядом ничего не найдено. Попробуйте другое написание.", search_n: "Найдено: {n}" },
-    ko: { search_ph: "이름·주소로 찾기", search_none: "근처에 없습니다. 다른 글자로 찾아 보세요.", search_n: "{n}곳 찾음" },
+    en: { today_hours: "Today", closed_today: "Closed today", has_er: "Emergency room", search_ph: "Search by name or address", search_none: "No matches nearby. Try another spelling.", search_n: "{n} found" },
+    ja: { today_hours: "今日", closed_today: "本日休み", has_er: "救急外来あり", search_ph: "名前・住所で検索", search_none: "近くに見つかりません。別のつづりで試してください。", search_n: "{n}件見つかりました" },
+    "zh-CN": { today_hours: "今天", closed_today: "今天休息", has_er: "设有急诊", search_ph: "按名称或地址搜索", search_none: "附近没有结果，请换个拼写试试。", search_n: "找到 {n} 处" },
+    "zh-TW": { today_hours: "今天", closed_today: "今天休息", has_er: "設有急診", search_ph: "依名稱或地址搜尋", search_none: "附近沒有結果，請換個拼法試試。", search_n: "找到 {n} 處" },
+    fr: { today_hours: "Aujourd’hui", closed_today: "Fermé aujourd’hui", has_er: "Urgences", search_ph: "Rechercher par nom ou adresse", search_none: "Aucun résultat à proximité. Essayez une autre orthographe.", search_n: "{n} résultats" },
+    es: { today_hours: "Hoy", closed_today: "Cerrado hoy", has_er: "Urgencias", search_ph: "Buscar por nombre o dirección", search_none: "No hay resultados cerca. Prueba otra forma de escribirlo.", search_n: "{n} resultados" },
+    pt: { today_hours: "Hoje", closed_today: "Fechado hoje", has_er: "Pronto-socorro", search_ph: "Buscar por nome ou endereço", search_none: "Nada encontrado por perto. Tente outra grafia.", search_n: "{n} resultados" },
+    de: { today_hours: "Heute", closed_today: "Heute geschlossen", has_er: "Notaufnahme", search_ph: "Nach Name oder Adresse suchen", search_none: "In der Nähe nichts gefunden. Andere Schreibweise versuchen.", search_n: "{n} Treffer" },
+    ru: { today_hours: "Сегодня", closed_today: "Сегодня закрыто", has_er: "Есть приёмный покой", search_ph: "Поиск по названию или адресу", search_none: "Рядом ничего не найдено. Попробуйте другое написание.", search_n: "Найдено: {n}" },
+    ko: { today_hours: "오늘", closed_today: "오늘 쉼", has_er: "응급실 있음", search_ph: "이름·주소로 찾기", search_none: "근처에 없습니다. 다른 글자로 찾아 보세요.", search_n: "{n}곳 찾음" },
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
 })();

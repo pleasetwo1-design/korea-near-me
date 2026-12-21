@@ -430,7 +430,31 @@
   }
 
   // ---------- 지금 이용 가능? (한국 시간 기준, 모르면 null) ----------
+  // 공휴일(천문연 월력, 대체공휴일 포함). 해마다 다음 해 것을 더할 것
+  const HOLI = new Set(("2026-12-25,2027-01-01,2027-02-06,2027-02-07,2027-02-08,2027-02-09,2027-03-01,2027-05-01,2027-05-03,2027-05-05," +
+    "2027-05-13,2027-06-06,2027-07-17,2027-07-19,2027-08-15,2027-08-16,2027-09-14,2027-09-15,2027-09-16,2027-10-03,2027-10-04," +
+    "2027-10-09,2027-10-11,2027-12-25,2027-12-27").split(","));
+  // 병원·약국 x.w = "월,화,수,목,금,토,일,공휴일" 각 'HHMMHHMM' 또는 ''(쉼)
+  function kstNow() { const k = new Date(Date.now() + 9 * 3600e3); return { day: k.getUTCDay(), min: k.getUTCHours() * 60 + k.getUTCMinutes(), iso: k.toISOString().slice(0, 10) }; }
+  function slotOf(w, iso, day) { return w[HOLI.has(iso) ? 7 : (day + 6) % 7] || ""; }
+  function todayHours(x) {
+    if (!x || !x.w) return null;
+    const k = kstNow(), s = slotOf(x.w.split(","), k.iso, k.day);
+    const hm = (v) => String(+v.slice(0, 2) % 24).padStart(2, "0") + ":" + v.slice(2, 4); // 25:00 → 01:00
+    return s ? hm(s.slice(0, 4)) + "–" + hm(s.slice(4, 8)) : "";
+  }
+  function openByWeek(w) {
+    const k = kstNow(), days = w.split(",");
+    const span = (s) => s && [+s.slice(0, 2) * 60 + +s.slice(2, 4), +s.slice(4, 6) * 60 + +s.slice(6, 8)];
+    const t = span(slotOf(days, k.iso, k.day));
+    if (t && (t[1] <= t[0] ? k.min >= t[0] || k.min < t[1] : k.min >= t[0] && k.min < t[1])) return true;
+    // 어제 시간이 자정을 넘기면(예: 0900~2500) 그 남은 시간
+    const y = new Date(Date.now() + 9 * 3600e3 - 864e5), ys = span(slotOf(days, y.toISOString().slice(0, 10), y.getUTCDay()));
+    if (ys && ys[1] > 1440 && k.min < ys[1] - 1440) return true;
+    return false;
+  }
   function openNow(x) {
+    if (x && x.w) return openByWeek(x.w);
     const o = x && x.o;
     if (!o) return null;
     if (/24\s*시간|24h/i.test(o)) return true;
@@ -543,6 +567,9 @@
   function openDetail(p) {
     const x = p.x || {};
     let extra = "";
+    // 병원·약국: 오늘 진료시간(국립중앙의료원 자료가 짝지어진 곳만)
+    { const th = todayHours(x); if (th !== null) extra += row(t("today_hours"), (th ? esc(th) : esc(t("closed_today"))) + (openNow(x) === false ? ` <span class="shut-tag">${esc(t("closed_now"))}</span>` : "")); }
+    if (x.er) extra += row("🚑", esc(t("has_er")));
     if (p.cat.id === "wifi") {
       if (x.ssid) extra += row(t("ssid"), esc(x.ssid));
     } else if (p.cat.id === "toilet") {
