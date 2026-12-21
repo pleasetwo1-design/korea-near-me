@@ -96,6 +96,7 @@
       const el = document.getElementById(id);
       if (el && !el.hidden) { el.hidden = true; return; }
     }
+    if (typeof window.gtBack === "function" && window.gtBack()) return; // 앱이 먼저 닫을 것(검색 등)
     showBox();                                       // 첫 화면이면 종료 확인
   }
   // 12/20 앱출시 기준: CloseWatcher를 먼저 쓴다(안드로이드 크롬 120+). 손길 없이도 1개는 만들 수 있어서
@@ -115,6 +116,7 @@
         const el = document.getElementById(id);
         if (el && !el.hidden) { el.hidden = true; return; }
       }
+      if (typeof window.gtBack === "function" && window.gtBack()) return; // 앱이 먼저 닫을 것(검색 등)
       showBox();
     };
     arm = () => {};                                // history 기록은 쌓지 않는다

@@ -610,3 +610,20 @@ Object.assign(window.DEPT, {
   };
   for (const l in L) if (window.I18N[l]) { window.I18N[l].book_agoda = L[l][0]; window.I18N[l].aff_note = L[l][1]; }
 })();
+
+// 12/21 추가: 이름 검색(벤치마킹 1, 사장님 승인)
+(function () {
+  const add = {
+    en: { search_ph: "Search by name or address", search_none: "No matches nearby. Try another spelling.", search_n: "{n} found" },
+    ja: { search_ph: "名前・住所で検索", search_none: "近くに見つかりません。別のつづりで試してください。", search_n: "{n}件見つかりました" },
+    "zh-CN": { search_ph: "按名称或地址搜索", search_none: "附近没有结果，请换个拼写试试。", search_n: "找到 {n} 处" },
+    "zh-TW": { search_ph: "依名稱或地址搜尋", search_none: "附近沒有結果，請換個拼法試試。", search_n: "找到 {n} 處" },
+    fr: { search_ph: "Rechercher par nom ou adresse", search_none: "Aucun résultat à proximité. Essayez une autre orthographe.", search_n: "{n} résultats" },
+    es: { search_ph: "Buscar por nombre o dirección", search_none: "No hay resultados cerca. Prueba otra forma de escribirlo.", search_n: "{n} resultados" },
+    pt: { search_ph: "Buscar por nome ou endereço", search_none: "Nada encontrado por perto. Tente outra grafia.", search_n: "{n} resultados" },
+    de: { search_ph: "Nach Name oder Adresse suchen", search_none: "In der Nähe nichts gefunden. Andere Schreibweise versuchen.", search_n: "{n} Treffer" },
+    ru: { search_ph: "Поиск по названию или адресу", search_none: "Рядом ничего не найдено. Попробуйте другое написание.", search_n: "Найдено: {n}" },
+    ko: { search_ph: "이름·주소로 찾기", search_none: "근처에 없습니다. 다른 글자로 찾아 보세요.", search_n: "{n}곳 찾음" },
+  };
+  for (const l in add) Object.assign(window.I18N[l], add[l]);
+})();

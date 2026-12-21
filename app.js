@@ -120,6 +120,7 @@
   function renderText() {
     document.documentElement.lang = lang;
     document.getElementById("tagline").textContent = t("tagline");
+    document.getElementById("q").placeholder = t("search_ph");
     document.getElementById("locate").textContent = "◎ " + t("near_me");
     document.getElementById("helpBtn").textContent = "💬 " + t("help_btn");
     document.getElementById("sosBtn").textContent = "🚨 SOS";
@@ -305,6 +306,65 @@
   }
 
   let seq = 0;
+  // ---------- 이름 검색 (12/21 벤치마킹 1) ----------
+  let query = "";
+  const norm = (v) => String(v || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[\s\-'’.,·()]/g, "");
+  // 로마자 표기 차이 흡수: Lotte ↔ Rotde, Hyundai ↔ Hyeondae 처럼 소리가 비슷한 글자를 하나로
+  const fold = (v) => v.replace(/ch/g, "j").replace(/[l]/g, "r").replace(/t/g, "d").replace(/p/g, "b").replace(/k/g, "g")
+    .replace(/yeo/g, "u").replace(/yu/g, "u").replace(/eo/g, "o").replace(/eu/g, "u").replace(/ae|ai/g, "e").replace(/(.)\1+/g, "$1");
+  function hit1(q, r, fq) {
+    if (norm(r[2]).includes(q) || norm(r[3]).includes(q) || norm(r[4]).includes(q)) return true;
+    const nm = r[6] && r[6].nm;
+    if (nm && Object.values(nm).some((v) => norm(v).includes(q))) return true;
+    return !!fq && fold(norm(r[3])).includes(fq);
+  }
+  // 낱말 순서는 상관없이 모든 낱말이 들어 있으면 찾음("lotte hotel" = "HOTEL LOTTE")
+  const hit = (toks, r) => hit1(toks.whole, r, toks.fwhole) || toks.every(([q, fq]) => hit1(q, r, fq));
+  const namesCache = {};
+  function loadNames(layer) {
+    if (!namesCache[layer]) namesCache[layer] = fetch("data/names/" + layer + ".json").then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    return namesCache[layer];
+  }
+  async function searchRefresh(my, c, layer) {
+    const fz = (q) => (/^[a-z0-9]+$/.test(q) && q.length >= 3 ? fold(q) : "");
+    const q = query.split(/\s+/).map(norm).filter(Boolean).map((w) => [w, fz(w)]);
+    q.whole = norm(query); q.fwhole = fz(q.whole);
+    let rows = cat === "events" ? await loadEvents() : await rowsAround(layer, 5);
+    if (my !== seq) return;
+    let found = rows.filter((r) => hit(q, r));
+    // 숙소는 전국에서도 찾음(이름만 든 작은 색인 → 누른 곳의 칸만 받아 옴)
+    if (layer === "stay" && found.length < PAGE) {
+      const seen = new Set(found.map((r) => r[0] + "," + r[1] + r[2]));
+      const far = (await loadNames(layer)).filter((r) => hit(q, r) && !seen.has(r[0] + "," + r[1] + r[2])).slice(0, PAGE);
+      const size = meta.tile;
+      const full = await Promise.all(far.map((r) => loadTile(layer, Math.floor(r[0] / size) + "_" + Math.floor(r[1] / size))
+        .then((tile) => tile.find((x) => x[0] === r[0] && x[1] === r[1] && x[2] === r[2]))));
+      if (my !== seq) return;
+      found = found.concat(full.filter(Boolean));
+    }
+    if (layer === "stay") found = found.filter((r) => (((r[6] || {}).t === "homestay") === stayHome));
+    const o = origin();
+    shown = found.map((r) => {
+      const x = r[6] || {};
+      return { cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x, d: distM(o, [r[0], r[1]]), shut: openNow(x) === false };
+    }).sort((a, b) => a.d - b.d);
+    // 같은 자리에 이름만 다른 중복(호텔롯데 / (주)호텔롯데)은 하나만: 영어 이름처럼 보이는 쪽을 남김
+    const eng = (p) => (/[A-Z].*[A-Z]|\s/.test(p.r || "") ? 1 : 0) - (/^\(주\)|주식회사/.test(p.n) ? 1 : 0);
+    const best = new Map();
+    for (const p of shown) { const k = p.lat + "," + p.lon, b = best.get(k); if (!b || eng(p) > eng(b)) best.set(k, p); }
+    shown = shown.filter((p) => best.get(p.lat + "," + p.lon) === p);
+    shown.forEach((p, i) => { p.i = i; });
+    listN = PAGE;
+    hint("");
+    map.getSource("grid").setData(EMPTY);
+    map.getSource("places").setData({ type: "FeatureCollection", features: shown.map((p) => ({
+      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i, s: p.shut ? 1 : 0 } })) });
+    select(null);
+    renderList(shown.slice(0, listN), shown.length);
+    document.getElementById("nearbyCount").textContent = shown.length ? t("search_n").replace("{n}", shown.length.toLocaleString()) : "";
+    if (!shown.length) document.getElementById("list").innerHTML = `<li class="empty">${esc(t("search_none"))}</li>`;
+  }
+
   async function refresh() {
     const my = ++seq;
     const c = catById(cat);
@@ -313,6 +373,7 @@
     paintColor(c.hex);
     let layer = cat;
     if (cat === "stay" && stayHome && meta.layers.homestay) layer = "homestay";
+    if (query) return searchRefresh(my, c, layer);
     let rows;
     if (cat === "events") {
       rows = (await loadEvents()).filter((r) => inBox(viewBox(0.02), r[0], r[1]));
@@ -724,7 +785,18 @@
 
   // ---------- 시작 ----------
   let timer = null;
-  map.on("moveend", () => { clearTimeout(timer); timer = setTimeout(refresh, 150); });
+  map.on("moveend", () => { if (query) return; clearTimeout(timer); timer = setTimeout(refresh, 150); });
+  // 검색창: 입력이 0.25초 멈추면 거름. 지우면 지도 안 전체로
+  (function () {
+    const box = document.getElementById("q"), clr = document.getElementById("qClear");
+    let qt = null;
+    const run = () => { query = box.value.trim().length >= 2 ? box.value.trim() : ""; clr.hidden = !box.value; refresh(); };
+    box.addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(run, 250); });
+    box.addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(qt); run(); box.blur(); } });
+    clr.addEventListener("click", () => { box.value = ""; run(); });
+    // 뒤로가기: 검색 중이면 검색만 닫음(종료 확인 창보다 먼저)
+    window.gtBack = () => { if (!box.value) return false; box.value = ""; box.blur(); run(); return true; };
+  })();
   renderText();
   fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json()).then((m) => {
     meta = m;
