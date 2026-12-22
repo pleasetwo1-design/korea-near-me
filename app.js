@@ -582,6 +582,31 @@
   }
   const savedId = (p) => p.cat.id + ":" + p.lat.toFixed(5) + "," + p.lon.toFixed(5);
   function isSaved(p) { const id = savedId(p); return savedList().some((v) => v.id === id); }
+  // ---------- 구글 플레이 리뷰 창(설치 앱에서만, 12/22 준비) ----------
+  // 의미 있는 사용 뒤에만: 3일 이상 쓴 뒤 두 번째 이상 장소를 저장했을 때, 120일에 한 번.
+  // 앱(TWA) 쪽 ReviewActivity가 구글 공식 창을 띄우고, 실제로 뜰지는 구글이 정함(횟수 제한).
+  const inApp = (() => {
+    try {
+      if (/[?&]src=app\b/.test(location.search) || /^android-app:\/\/kr\.gotganlink\.nearme/.test(document.referrer || "")) sessionStorage.setItem("knm-twa", "1");
+      return sessionStorage.getItem("knm-twa") === "1";
+    } catch (e) { return false; }
+  })();
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  const useDays = (() => {
+    let d = [];
+    try { d = JSON.parse(store.get("knm-days") || "[]"); if (!Array.isArray(d)) d = []; } catch (e) { d = []; }
+    d = d.filter((x) => typeof x === "string");
+    if (!d.includes(today)) { d.push(today); store.set("knm-days", JSON.stringify(d.slice(-10))); }
+    return d.length;
+  })();
+  function maybeAskReview(savedCount) {
+    if (!inApp || useDays < 3 || savedCount < 2) return;
+    const last = Number(store.get("knm-rv-at") || 0);
+    if (Date.now() - last < 120 * 864e5) return;
+    store.set("knm-rv-at", String(Date.now()));
+    // 저장 버튼 누름(사용자 동작) 안에서 바로 호출해야 크롬이 앱으로 넘겨 줌
+    try { location.href = "intent://rate#Intent;scheme=knmreview;package=kr.gotganlink.nearme;end"; } catch (e) { /* 무시 */ }
+  }
   function toggleSaved(p) {
     const id = savedId(p);
     let l = savedList();
@@ -685,7 +710,7 @@
     document.getElementById("detail").hidden = false;
     document.getElementById("btnClose").onclick = closeDetail;
     document.getElementById("btnDriver").onclick = () => openDriver(p);
-    document.getElementById("btnSave").onclick = (ev) => { toggleSaved(p); ev.currentTarget.textContent = isSaved(p) ? "★ " + t("saved") : "☆ " + t("save"); };
+    document.getElementById("btnSave").onclick = (ev) => { toggleSaved(p); const on = isSaved(p); ev.currentTarget.textContent = on ? "★ " + t("saved") : "☆ " + t("save"); if (on) maybeAskReview(savedList().length); };
     const rc = document.getElementById("btnRoomCard"); // 12/20 사장님: 말이 안 통하는 숙소 직원에게 보여줄 카드
     if (rc) rc.onclick = () => showPhrase("room");
     document.getElementById("btnCopy").onclick = (ev) => copyText(p.n + "\n" + p.a, ev.currentTarget);
