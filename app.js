@@ -10,17 +10,18 @@
 
   const CATS = [
     // 순서: 급할 때 찾는 것부터(12/22 사장님). 첫 번째가 처음 열 때 골라져 있는 분류
+    // 근거: 외국인 관광객 조사·소비 자료·비슷한 앱(12/23 사장님 '근거를 가지고 나열'). events부터는 수치가 없는 우리 판단
     { id: "toilet", icon: "🚻", hex: "#0e9aa7" },
     { id: "pharmacy", icon: "💊", hex: "#12a150" },
     { id: "medical", icon: "🏥", hex: "#e5484d" },
     { id: "wifi", icon: "📶", hex: "#0f6fff" },
     { id: "food", icon: "🍽️", hex: "#f08c00" },
-    { id: "events", icon: "🎉", hex: "#d6409f" },
-    { id: "stay", icon: "🏠", hex: "#8e4ec6" },
-    { id: "park", icon: "🌳", hex: "#2f9e44" },
-    { id: "police", icon: "👮", hex: "#1d3b8b" },
     { id: "atm", icon: "🏧", hex: "#5f6b7a" },
+    { id: "stay", icon: "🏠", hex: "#8e4ec6" },
+    { id: "events", icon: "🎉", hex: "#d6409f" },
+    { id: "police", icon: "👮", hex: "#1d3b8b" },
     { id: "embassy", icon: "🏳️", hex: "#b7791f" },
+    { id: "park", icon: "🌳", hex: "#2f9e44" },
   ];
   const DEPT_ORDER = ["en", "ja", "zh-CN", "zh-TW", "fr", "es", "pt", "de", "ru"];
   const SEOUL = [37.5665, 126.978];
