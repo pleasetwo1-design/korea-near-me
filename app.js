@@ -662,8 +662,23 @@
 
   // ---------- 상세 ----------
   function row(label, html) { return `<div class="row"><b>${esc(label)}</b>${html}</div>`; }
+  // OpenStreetMap에서 온 전화번호는 적는 방식이 제각각이라("+82 02-…", "+82 (0) 2 …") 그대로 걸면 연결되지 않을 수 있다.
+  // 국내 번호(02-725-2487)로 맞추고, 자릿수가 맞지 않는 번호는 빈 값을 돌려 전화 단추를 내지 않는다(12/16 승인분).
+  function cleanTel(raw) {
+    const first = String(raw || "").split(/[;,\/~]/)[0];
+    let d = first.replace(/\D/g, "");
+    if (/^\s*(\+|00)\s*82/.test(first)) d = d.replace(/^(00)?82/, "");
+    else if (/^\s*\+/.test(first)) return "";
+    if (/^1[568]\d{6}$/.test(d)) return d.slice(0, 4) + "-" + d.slice(4); // 대표번호 1588-0000
+    if (/^1\d{2,3}$/.test(d)) return d;                                    // 112, 119, 1345
+    d = d.replace(/^0+/, "");
+    const m = d.match(/^(2)(\d{3}|[2-68]\d{3})(\d{4})$/) || d.match(/^([3-6]\d|70|10)(\d{3,4})(\d{4})$/);
+    return m ? `0${m[1]}-${m[2]}-${m[3]}` : "";
+  }
+  const OSM_CATS = ["embassy", "police", "atm"];
   function openDetail(p) {
     const x = p.x || {};
+    const tel = OSM_CATS.includes(p.cat.id) ? cleanTel(p.p) : p.p;
     let extra = "";
     // 병원·약국: 오늘 진료시간(국립중앙의료원 자료가 짝지어진 곳만)
     const hs = HOURS_CATS.includes(p.cat.id) ? openState(x) : null;
@@ -698,7 +713,7 @@
     else if (hs) extra += `<div class="row hours-note">${esc(t("hours_unknown"))}</div>`;
     const needTr = lang !== "ko" && (p.cat.id === "events" || p.cat.id === "food");
     const trText = [p.n, x.ds || x.m || "", x.fee || ""].filter(Boolean).join("\n");
-    const showCall = p.p && p.cat.id !== "wifi" && p.cat.id !== "toilet";
+    const showCall = tel && p.cat.id !== "wifi" && p.cat.id !== "toilet";
     const google = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`;
     const kakao = `https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lon}`;
     // 네이버는 작은 업소 이름은 못 찾는 경우가 많아, 도로명 주소(층·호수·괄호 뺀 것)로 검색
@@ -713,7 +728,7 @@
       <div class="row">${esc(p.a)}</div>
       ${extra}
       <div class="btns">
-        ${showCall ? `<a class="btn primary" href="tel:${esc(p.p)}">📞 ${esc(t("call"))}</a>` : ""}
+        ${showCall ? `<a class="btn primary" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}${p.cat.id === "embassy" ? " " + esc(tel) : ""}</a>` : ""}
         <a class="btn${showCall ? "" : " primary"}" href="${google}" target="_blank" rel="noopener">🧭 Google Maps</a>
         <a class="btn" href="${kakao}" target="_blank" rel="noopener">🧭 Kakao Map</a>
         <a class="btn" href="${naver}" target="_blank" rel="noopener">🧭 Naver Map</a>
