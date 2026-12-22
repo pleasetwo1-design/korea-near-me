@@ -979,28 +979,29 @@
     const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || (window.matchMedia && matchMedia("(pointer: coarse)").matches) ||
       (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true || /^android-app:\/\//.test(document.referrer || "");
     if (!phone && !/[?&]exitguard=force/.test(location.search)) {
-      let byBack = false, skip = 0, qPushed = false;
-      const push = () => { try { history.pushState({ knmOv: 1 }, ""); } catch (e) { /* 무시 */ } };
-      // 점검표 2-1: 닫기 버튼(X)으로 닫으면 쌓아 둔 기록을 조용히 되돌려 남기지 않는다(새로 쌓지 않음)
-      const unpush = () => { if (history.state && history.state.knmOv) { skip++; history.back(); } };
-      const mo = new MutationObserver((ms) => ms.forEach((m) => {
-        if (m.target.hidden ? m.oldValue !== null : m.oldValue === null) return; // 보임↔숨김이 실제로 바뀐 것만
-        if (!m.target.hidden) push();
-        else if (!byBack) unpush();
-      }));
-      ["detail", "phrases", "driver"].forEach((id) => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ["hidden"], attributeOldValue: true }); });
-      box.addEventListener("input", () => {
-        if (box.value && !qPushed) { qPushed = true; push(); }
-        else if (!box.value && qPushed && !byBack) { qPushed = false; unpush(); }
-      });
-      clr.addEventListener("click", () => { if (qPushed && !byBack) { qPushed = false; unpush(); } });
+      // 12/23: 기록 수를 '열려 있는 것의 수'에 맞춘다. 창이 잇달아 닫히고 열릴 때 history.back()이 뒤늦게 실행돼
+      // 새 창의 기록이 지워지고, 다음 뒤로가기에서 앱 밖으로 나가던 오류를 막는다(저장한 곳 → 상세 → 뒤로)
+      const depth = () => (history.state && history.state.knmOv) || 0; // 지금 서 있는 기록의 깊이
+      const want = () => ["driver", "phrases", "detail"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (box.value ? 1 : 0);
+      let busy = 0, last = 0, tm = 0; // busy: 우리가 부른 이동이 끝나기를 기다리는 중
+      const sync = () => {
+        if (busy) return;
+        const w = want();
+        while (depth() < w) history.pushState({ knmOv: depth() + 1 }, "");
+        last = depth();
+        if (last > w) { busy = setTimeout(() => { busy = 0; sync(); }, 1000); history.go(w - last); }
+      };
+      const later = () => { clearTimeout(tm); tm = setTimeout(sync, 0); };
+      if (depth()) history.replaceState(null, ""); // 창이 열린 채 새로 고친 경우
+      const mo = new MutationObserver(later);
+      ["detail", "phrases", "driver"].forEach((id) => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ["hidden"] }); });
+      box.addEventListener("input", later);
+      clr.addEventListener("click", later);
       window.addEventListener("popstate", () => {
-        if (skip) { skip--; return; }
-        byBack = true;
-        try {
-          if (window.ggCloseTop()) return;
-          if (qPushed) { qPushed = false; window.gtBack(); }
-        } finally { setTimeout(() => { byBack = false; }, 0); }
+        if (busy) { clearTimeout(busy); busy = 0; last = depth(); later(); return; }
+        if (depth() < last && !window.ggCloseTop()) window.gtBack(); // 사용자가 뒤로를 누름: 위에서부터 하나만 닫음
+        last = depth();
+        later();
       });
     }
   })();
