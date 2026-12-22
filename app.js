@@ -711,9 +711,9 @@
   function openNoNum() {
     const N = window.NONUM; if (!N) return;
     document.getElementById("phraseList").innerHTML = `<h2>📵 ${esc(nn(1))}</h2>
-      <p class="lead">${esc(nn(2))}</p>
+      <p class="lead">${esc(nn(2))} ${esc(nn(12))}</p>
       <ul class="nonum-list">${N.items.map((it, k) => `<li><div class="nn-head"><span class="nn-ic">${it.icon}</span><b>${esc(it.name)}</b></div>
-        <p>${esc(nn(3 + k))}</p><a href="${it.url}" target="_blank" rel="noopener">${esc(nn(10))} ↗</a></li>`).join("")}</ul>
+        <p>${esc(nn(3 + k))}</p><a href="${it.url}" target="_blank" rel="noopener">${esc(nn(it.src === "kto" ? 13 : it.src === "news" ? 14 : 10))} ↗</a></li>`).join("")}</ul>
       <p class="lead">🗣️ ${esc(nn(9))} <a href="tel:1330">📞 1330</a></p>
       <p class="nn-note">${esc(nn(11))}</p>
       <div class="btns"><button class="btn" type="button" id="nnBack">← ${esc(t("help_btn"))}</button><button class="btn" type="button" id="phClose">${esc(t("close"))}</button></div>`;
