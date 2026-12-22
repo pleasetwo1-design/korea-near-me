@@ -4,7 +4,7 @@
 - 패키지(제안): kr.gotganlink.nearme
 - 카테고리: 여행 및 지역정보 / 무료 / 광고 없음(현재) / 대상: 전체
 - 개인정보처리방침: https://pleasetwo1-design.github.io/korea-near-me/privacy.html (정식 주소로 옮기면 near.gotganlink.com/privacy.html)
-- 데이터 보안: 수집 없음(위치는 기기 안에서만 사용, 서버 전송 없음)
+- 데이터 보안: 앱 상호작용(분석), 대략적인 위치(지도 조각 요청, 앱 기능) — 12/22 법무. 옛 "수집 없음"은 쓰지 말 것
 
 ## 짧은 설명 (80자 이내)
 - en: Free Wi-Fi, toilets, clinics, pharmacies, hotels & SOS help near you in Korea.
