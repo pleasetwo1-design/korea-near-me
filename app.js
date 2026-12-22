@@ -822,6 +822,15 @@
     box.addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(qt); run(); box.blur(); } });
     clr.addEventListener("click", () => { box.value = ""; run(); });
     // 뒤로가기: 검색 중이면 검색만 닫음(종료 확인 창보다 먼저)
+    // 뒤로가기 공통 v4.1: 위에 뜬 창(택시 카드·부탁 카드·장소 상세)을 위에서부터 하나만 닫는다
+    window.ggCloseTop = () => {
+      for (const id of ["driver", "phrases", "detail"]) {
+        const el = document.getElementById(id);
+        if (el && !el.hidden) { el.hidden = true; return true; }
+      }
+      return false;
+    };
+    window.ggExitMsg = () => t("exit_again");
     window.gtBack = () => { if (!box.value) return false; box.value = ""; box.blur(); run(); return true; };
   })();
   renderText();

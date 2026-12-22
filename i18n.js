@@ -627,3 +627,9 @@ Object.assign(window.DEPT, {
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
 })();
+
+// 12/22 뒤로 두 번 종료(공통 v4.1) 안내 문구. 예전 exit-guard.js의 같은 문장을 옮김
+(function () {
+  const L = { ko: "뒤로가기를 한 번 더 누르면 종료됩니다", en: "Tap Back once more to exit.", ja: "もう一度「戻る」を押すと終了します", "zh-CN": "再按一次“返回”即可退出", "zh-TW": "再按一次「返回」即可結束", fr: "Appuyez encore une fois sur « Retour » pour quitter.", es: "Pulsa «Atrás» una vez más para salir.", pt: "Toque em “Voltar” mais uma vez para sair.", de: "Noch einmal auf „Zurück“ tippen, um die App zu beenden.", ru: "Нажмите «Назад» ещё раз, чтобы выйти." };
+  for (const l in L) if (window.I18N[l]) window.I18N[l].exit_again = L[l];
+})();

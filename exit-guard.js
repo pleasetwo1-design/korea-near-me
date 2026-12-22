@@ -1,136 +1,79 @@
-// 휴대폰 뒤로가기: 열린 창(장소 상세·부탁 카드·택시 카드)이 있으면 그것만 닫고,
-// 첫 화면에서는 "앱을 종료할까요?" 확인 창을 띄운다(12/20 사장님 지시, 모든 앱 공통).
-(function () {
-  "use strict";
-  const T = {
-    ko: ["앱을 종료할까요?", "취소", "종료", "뒤로가기를 한 번 더 누르면 종료됩니다"],
-    en: ["Close the app?", "Cancel", "Close", "Tap Back once more to exit."],
-    ja: ["アプリを閉じる？", "キャンセル", "閉じる", "もう一度「戻る」を押すと終了します"],
-    "zh-CN": ["关闭应用？", "取消", "关闭", "再按一次“返回”即可退出"],
-    "zh-TW": ["要關閉這個應用程式嗎？", "取消", "關閉", "再按一次「返回」即可結束"],
-    fr: ["Fermer l'application ?", "Annuler", "Fermer", "Appuyez encore une fois sur « Retour » pour quitter."],
-    es: ["¿Cerrar la aplicación?", "Cancelar", "Cerrar", "Pulsa «Atrás» una vez más para salir."],
-    pt: ["Fechar o aplicativo?", "Cancelar", "Fechar", "Toque em “Voltar” mais uma vez para sair."],
-    de: ["Die App schließen?", "Abbrechen", "Schließen", "Noch einmal auf „Zurück“ tippen, um die App zu beenden."],
-    ru: ["Закрыть приложение?", "Отменить", "Закрыть", "Нажмите «Назад» ещё раз, чтобы выйти."],
-  };
-  const OVERLAYS = ["driver", "phrases", "detail"]; // 위에 뜨는 순서대로
-  const words = () => T[document.documentElement.lang] || T[(document.documentElement.lang || "").slice(0, 2)] || T.en;
+/* KNM 사본: 공통 v4.1 그대로 + ① toast()에서 window.ggExitMsg()(화면 언어 문구) 우선 ② #sheet 제거 줄 뺌(KNM #sheet는 늘 있는 목록 판)
+   곳간링크 공통 종료 방식 v4.1 "뒤로 두 번" (개폐업 팀장, 12/22)
+   휴대폰 '뒤로가기'를 한 번 누르면 아래쪽에 "한 번 더 누르면 종료됩니다"를 2초 보여 주고,
+   2초 안에 한 번 더 누르면 막지 않아 앱이 바로 꺼집니다. 팝업은 없습니다.
+   사용법: <script src="exit-guard.js" data-color="#12452b"></script> 한 줄을 화면 맨 아래에 넣기
+   - 열려 있는 창이 있으면 뒤로가기는 그 창만 닫음(먼저 닫기 순서):
+       1) window.ggCloseTop() — 앱이 연 시트 등을 닫고 true를 돌려주는 함수(있으면)
+       2) window.gtBack()    — KNM 방식 훅(true면 처리됨)
+       3) #sheet 요소(있으면 제거)
+   - 첫 화면에서만 막음: 앱이 window.ggIsRoot() 함수를 만들어 두면(첫 화면이면 true) 그 값이 false인 화면에서는 안내도 막는 장치도 없이 뒤로가기가 그대로 이전 화면으로 감.
+     화면이 바뀔 때(hashchange·popstate·pushState) 자동으로 다시 확인. 함수가 없으면 늘 첫 화면으로 봄(한 화면짜리 앱)
+   - 휴대폰이면 모두 동작(설치형·Play 앱·모바일 브라우저). PC는 꺼짐(검수용: 주소에 ?exitguard=force). 주소에 ?noexitguard를 붙이면 끔
+   - 크롬(안드로이드)은 CloseWatcher를 먼저 쓰고, 지원하지 않으면 history 방식
+   - 옵션: data-msg(안내 문구), data-ms(보여 주는 시간, 기본 2000), data-color(안내 바탕색 대신 글자 강조 없음, 호환용) */
+(function(){
+  var s=document.currentScript||{dataset:{}};
+  var force=/[?&]exitguard=force/.test(location.search);
+  var phone=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent||'')||(window.matchMedia&&matchMedia('(pointer: coarse)').matches)||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true||/^android-app:\/\//.test(document.referrer||'');
+  if(!history.pushState||/[?&]noexitguard/.test(location.search)||(!phone&&!force)) return;
+  var MSG=s.dataset.msg||'한 번 더 누르면 종료됩니다', MS=+s.dataset.ms||2000;
+  var useCW=typeof window.CloseWatcher==='function', cw=null, waiting=false, timer=0, skip=false;
+  var css=document.createElement('style');
+  css.textContent='#ggt{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);width:max-content;max-width:88%;white-space:nowrap;background:rgba(30,30,30,.92);color:#fff;font:600 15px/1.4 Pretendard,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:12px 18px;border-radius:10px;text-align:center;z-index:2147482001;pointer-events:none}';
+  document.head.appendChild(css);
 
-  // ⑤ 휴대폰이면 모두(12/20 공통 기준 변경: 설치형만이 아님). 플레이 앱(TWA)·설치 앱은 데스크톱 모드여도 포함.
-  // 첫 로드의 referrer는 뒤에 사라지므로 탭 동안 기억한다.
-  const KEY = "knm-installed";
-  try { if (/^android-app:/.test(document.referrer)) sessionStorage.setItem(KEY, "1"); } catch (e) { /* 무시 */ }
-  const installed = () => {
-    try { if (sessionStorage.getItem(KEY) === "1") return true; } catch (e) { /* 무시 */ }
-    return !!(window.matchMedia && (matchMedia("(display-mode: standalone)").matches || matchMedia("(display-mode: fullscreen)").matches));
-  };
-  const phone = () => /Android|iPhone|iPad|iPod|Mobi/i.test(navigator.userAgent || "") ||
-    (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent || "")); // 아이패드 데스크톱 모드
-  if (!installed() && !phone()) return;
-
-  const GUARD = "knmBackGuard";
-  let armed = !!(history.state && history.state[GUARD]);
-  let leaving = false;
-  let box = null;
-  let hint = null;
-  let exitReady = false; // ⑥ '종료'가 안 먹힌 폰: 안내를 띄운 동안은 다음 뒤로가기를 그대로 보내 종료되게 한다
-  let hintTimer = 0;
-  // 크롬은 손길 없이 쌓은 기록을 뒤로가기에서 건너뛰므로, 화면을 누를 때 보호용 기록을 쌓는다(입찰AI와 같은 방식).
-  let arm = function () {
-    if (armed || leaving || exitReady) return;
-    try { history.pushState(Object.assign({}, history.state || {}, { [GUARD]: true }), ""); armed = true; } catch (e) { /* 무시 */ }
+  // 열린 창이 있으면 그것만 닫음 → true
+  function closeOpen(){
+    try{ if(window.ggCloseTop&&window.ggCloseTop()) return true; }catch(e){}
+    try{ if(window.gtBack&&window.gtBack()) return true; }catch(e){}
+    // KNM: #sheet는 늘 떠 있는 목록 판이라 지우면 안 됨(공통 v4.1의 #sheet 제거 줄은 뺌). 위 두 훅이 창을 닫는다
+    return false;
   }
-  function hideBox() { if (box) box.hidden = true; }
-  let leave = function () {
-    leaving = true;
-    hideBox();
-    let tries = 0;
-    const step = () => {
-      if (document.visibilityState === "hidden" || tries++ > 6) return;
-      history.back(); // 기록이 더 없으면 플레이 앱(TWA)이 닫힌다
-      setTimeout(step, 250);
-    };
-    step();
-    setTimeout(() => { try { window.close(); } catch (e) { /* 무시 */ } }, 1800);
-    setTimeout(() => { if (document.visibilityState !== "hidden") showHint(); }, 2300); // ⑥ 그래도 안 꺼졌으면 안내
+  function toast(){
+    var n=document.getElementById('ggt'); if(n) n.remove();
+    n=document.createElement('div'); n.id='ggt'; n.setAttribute('role','status'); var m=MSG; try{ if(window.ggExitMsg) m=window.ggExitMsg()||MSG; }catch(e){} n.textContent=m;
+    document.body.appendChild(n);
   }
-  let showHint = function () {
-    leaving = false;
-    exitReady = true;
-    if (!hint) {
-      hint = document.createElement("div");
-      hint.className = "exit-hint";
-      hint.setAttribute("role", "status");
-      document.body.appendChild(hint);
-    }
-    hint.textContent = words()[3];
-    hint.hidden = false;
-    clearTimeout(hintTimer);
-    hintTimer = setTimeout(() => { hint.hidden = true; exitReady = false; }, 3000); // 3초 안에 안 누르면 원래대로
+  function unwait(){
+    waiting=false; var n=document.getElementById('ggt'); if(n) n.remove();
+    guard();
   }
-  function showBox() {
-    const w = words();
-    if (!box) {
-      box = document.createElement("div");
-      box.className = "exit-box";
-      box.innerHTML = '<div class="exit-card" role="alertdialog" aria-modal="true" aria-labelledby="exitQ"><h2 class="exit-q" id="exitQ"></h2><div class="exit-btns">' +
-        '<button type="button" class="exit-no"></button><button type="button" class="exit-yes"></button></div></div>';
-      document.body.appendChild(box);
-      box.addEventListener("click", (e) => { if (e.target === box) hideBox(); });
-      box.querySelector(".exit-no").onclick = hideBox;
-      box.querySelector(".exit-yes").onclick = () => leave();
-    }
-    box.querySelector(".exit-q").textContent = w[0];
-    box.querySelector(".exit-no").textContent = w[1];
-    box.querySelector(".exit-yes").textContent = w[2];
-    box.hidden = false;
-    arm(); // 팝업이 떠 있을 때 뒤로가기는 팝업만 닫도록 기록을 다시 쌓는다(크롬이 건너뛰면 앱이 닫힐 수 있음)
+  // 뒤로가기 한 번 받음
+  function onBack(){
+    if(closeOpen()){ guard(); return; }
+    if(waiting) return;            // 안전장치(2초 안에는 막는 장치가 없어 보통 여기 오지 않음)
+    waiting=true; toast();
+    clearTimeout(timer); timer=setTimeout(unwait,MS);
+    // 2초 동안은 막는 장치를 다시 만들지 않음 → 두 번째 뒤로가기는 그대로 앱을 끈다
   }
-  function onPop() {
-    armed = false;
-    if (leaving) return;
-    if (exitReady) { history.back(); return; } // ⑥ 안내 뒤 한 번 더 → 남은 기록도 넘겨 종료
-    if (box && !box.hidden) { hideBox(); return; } // ① 팝업이 떠 있으면 팝업만 닫기
-    for (const id of OVERLAYS) {                     // 열린 창은 그 창만 닫기
-      const el = document.getElementById(id);
-      if (el && !el.hidden) { el.hidden = true; return; }
-    }
-    if (typeof window.gtBack === "function" && window.gtBack()) return; // 앱이 먼저 닫을 것(검색 등)
-    showBox();                                       // 첫 화면이면 종료 확인
+  function arm(){
+    if(!useCW||cw||waiting||!isRoot()) return;
+    try{
+      var w=new CloseWatcher();
+      w.onclose=function(){ cw=null; onBack(); };
+      cw=w;
+    }catch(e){}
   }
-  // 12/20 앱출시 기준: CloseWatcher를 먼저 쓴다(안드로이드 크롬 120+). 손길 없이도 1개는 만들 수 있어서
-  // 앱을 켜자마자 누른 뒤로가기도 잡힌다. 지원하지 않는 브라우저만 아래 history 방식을 쓴다.
-  if (typeof window.CloseWatcher === "function") {
-    let cw = null;
-    const watch = () => {
-      if (cw || leaving || exitReady) return;
-      try { cw = new CloseWatcher(); cw.onclose = onClose; } catch (e) { cw = null; }
-    };
-    const onClose = () => {
-      cw = null;
-      if (leaving || exitReady) return;            // 종료 중이거나 '한 번 더' 안내 중이면 그대로 나가게 둔다
-      watch();                                     // 다음 뒤로가기도 잡도록 바로 다시 만든다
-      if (box && !box.hidden) { hideBox(); return; }
-      for (const id of OVERLAYS) {
-        const el = document.getElementById(id);
-        if (el && !el.hidden) { el.hidden = true; return; }
-      }
-      if (typeof window.gtBack === "function" && window.gtBack()) return; // 앱이 먼저 닫을 것(검색 등)
-      showBox();
-    };
-    arm = () => {};                                // history 기록은 쌓지 않는다
-    const baseLeave = leave;
-    leave = () => { if (cw) { cw.destroy(); cw = null; } baseLeave(); };
-    const baseHint = showHint;
-    showHint = () => {
-      baseHint();
-      setTimeout(watch, 3100);                     // 안내가 사라지면 다시 지킨다
-    };
-    ["touchend", "pointerup", "click", "keydown"].forEach((n) => window.addEventListener(n, watch, true));
-    watch();
-    return;
+  function isRoot(){ try{ return !(window.ggIsRoot&&window.ggIsRoot()===false); }catch(e){ return true; } }
+  function guard(){
+    if(!isRoot()){ if(cw){ try{ cw.destroy(); }catch(e){} cw=null; } return; }
+    if(waiting) return;
+    if(useCW){ arm(); return; }
+    if(!(history.state&&history.state.ggGuard)) history.pushState({ggGuard:1},'');
   }
-  ["touchend", "pointerup", "click", "keydown"].forEach((n) => window.addEventListener(n, arm, true));
-  window.addEventListener("popstate", onPop);
+  if(!useCW) history.replaceState(Object.assign({},history.state,{ggBase:1}),'');
+  // 크롬은 사용자가 만지기 전에 쌓은 기록·감시기는 건너뛰므로, 화면을 만질 때마다 다시 확인
+  ['touchend','pointerup','click','keydown'].forEach(function(t){ window.addEventListener(t,function(){ if(!waiting) guard(); },{passive:true,capture:true}); });
+  window.addEventListener('hashchange',guard);
+  window.addEventListener('popstate',function(){ setTimeout(guard,0); });
+  guard();
+  if(!useCW) window.addEventListener('popstate',function(){
+    if(skip){ skip=false; return; }
+    if(waiting) return;            // 두 번째 뒤로가기: 막지 않음
+    if(!isRoot()) return;          // 첫 화면이 아니면 그대로 이전 화면으로
+    // 첫 번째 뒤로가기: 보호 기록은 이미 소비됨. 열린 창이면 닫고 다시 쌓음
+    if(closeOpen()){ guard(); return; }
+    onBack();
+  });
 })();
