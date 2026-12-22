@@ -633,3 +633,20 @@ Object.assign(window.DEPT, {
   const L = { ko: "뒤로가기를 한 번 더 누르면 종료됩니다", en: "Tap Back once more to exit.", ja: "もう一度「戻る」を押すと終了します", "zh-CN": "再按一次“返回”即可退出", "zh-TW": "再按一次「返回」即可結束", fr: "Appuyez encore une fois sur « Retour » pour quitter.", es: "Pulsa «Atrás» una vez más para salir.", pt: "Toque em “Voltar” mais uma vez para sair.", de: "Noch einmal auf „Zurück“ tippen, um die App zu beenden.", ru: "Нажмите «Назад» ещё раз, чтобы выйти." };
   for (const l in L) if (window.I18N[l]) window.I18N[l].exit_again = L[l];
 })();
+
+// 12/22 예상 택시 요금(택시 기사에게 보여주기 화면). 문구는 DeepL 번역
+(function () {
+  const L = {
+    en: ["Estimated taxi fare: about ₩{a}–{b}", "Based on Seoul meter rates and distance from you. Night rates included when it applies. Fares in other cities differ.", "Ask the driver to use the meter. If you were overcharged, ask for a receipt and call 1330."],
+    ja: ["タクシー料金の目安：約₩{a}～{b}", "ソウル市のメーター料金と現在地からの距離で計算しています。夜間は夜間料金で計算します。他の都市では料金が異なります。", "運転手にメーターを使うよう頼んでください。もし過剰請求された場合は、領収書を受け取り、1330に電話してください。"],
+    "zh-CN": ["预计出租车费：约₩{a}–{b}", "根据首尔的计价器费率以及您所在位置的距离计算。如适用，将包含夜间费率。其他城市的车费有所不同。", "请司机打表。如果被多收了车费，请索要收据并拨打1330。"],
+    "zh-TW": ["預估計程車費：約 ₩{a}–{b}", "根據首爾的計程車費率及您所在位置的距離計算。如適用，已包含夜間費率。其他城市的車資有所不同。", "請要求司機使用計程錶。若您被多收了車資，請索取收據並撥打 1330。"],
+    fr: ["Course en taxi estimée : environ ₩{a}–{b}", "Calcul selon les tarifs au compteur de Séoul et la distance depuis votre position. Tarif de nuit inclus le cas échéant. Les tarifs varient selon les villes.", "Demandez au chauffeur d'utiliser le taximètre. Si on vous a fait payer trop cher, demandez un reçu et appelez le 1330."],
+    es: ["Precio estimado del taxi: unos ₩{a}–{b}", "Según las tarifas del taxímetro de Seúl y la distancia desde tu ubicación. Se incluyen las tarifas nocturnas cuando corresponda. Las tarifas en otras ciudades varían.", "Pide al conductor que utilice el taxímetro. Si te han cobrado de más, pide un recibo y llama al 1330."],
+    pt: ["Valor estimado do táxi: cerca de ₩{a}–{b}", "Com base nas tarifas do taxímetro de Seul e na distância até você. Tarifas noturnas incluídas quando aplicável. As tarifas em outras cidades podem variar.", "Peça ao motorista para ligar o taxímetro. Se você pagou a mais, peça um recibo e ligue para o 1330."],
+    de: ["Geschätzter Taxipreis: ca. ₩{a}–{b}", "Berechnet nach den Taxitarifen in Seoul und der Entfernung von Ihrem Standort. Nachttarife sind gegebenenfalls enthalten. In anderen Städten gelten andere Preise.", "Bitten Sie den Fahrer, den Taxameter einzuschalten. Falls Ihnen zu viel berechnet wurde, verlangen Sie eine Quittung und rufen Sie die 1330 an."],
+    ru: ["Примерная стоимость такси: около ₩{a}–{b}", "Расчёт по тарифам таксометра Сеула и расстоянию от вас. Ночной тариф учитывается, если действует. В других городах цены отличаются.", "Попросите водителя включить таксометр. Если с вас взяли больше положенного, попросите чек и позвоните по номеру 1330."],
+    ko: ["예상 택시 요금: 약 ₩{a}–{b}", "서울 미터 요금과 지금 위치에서의 거리로 계산했습니다. 심야에는 심야 요금으로 계산합니다. 다른 도시는 요금이 다릅니다.", "기사님께 미터기를 켜 달라고 하세요. 요금을 더 냈다면 영수증을 받고 1330에 전화하세요."],
+  };
+  for (const l in L) if (window.I18N[l]) { window.I18N[l].fare_est = L[l][0]; window.I18N[l].fare_how = L[l][1]; window.I18N[l].fare_meter = L[l][2]; }
+})();
