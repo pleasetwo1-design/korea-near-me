@@ -27,7 +27,7 @@ Travelling in Korea? Korea Near Me shows what you need around you — on one sim
 • Hotels, hostels and hanok stays
 • Festivals and events happening now
 • ATMs, parks, police stations and embassies
-• SOS: call police 112, ambulance 119 or the 24h travel helpline 1330, with step-by-step tips for theft, lost passports and overcharging
+• SOS: call police 112, ambulance 119 or the travel helpline 1330, with step-by-step tips for theft, lost passports and overcharging
 • "Show to a Korean" cards and one-tap Papago / Google Translate conversation
 • Open any place in Naver Map or Kakao Map (Google Maps walking/driving directions are limited in Korea)
 
