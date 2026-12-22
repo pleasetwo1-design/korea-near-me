@@ -31,7 +31,7 @@ Travelling in Korea? Korea Near Me shows what you need around you — on one sim
 • "Show to a Korean" cards and one-tap Papago / Google Translate conversation
 • Open any place in Naver Map or Kakao Map (Google Maps walking/driving directions are limited in Korea)
 
-Place data comes from Korean public data and OpenStreetMap and is updated daily. No sign-up, no tracking.
+Place data comes from Korean public data and OpenStreetMap. We check for new data every day, but some public records, especially for toilets, can be several years old, so opening hours may differ on site. No sign-up, no tracking.
 
 ## 스크린샷 (앱출시 팀이 휴대폰 크기로 촬영)
 1) 지도+와이파이 묶음 숫자 2) 병원 목록(진료과목) 3) SOS 화면 4) 부탁 카드·번역 5) 숙소 상세

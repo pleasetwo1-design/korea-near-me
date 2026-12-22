@@ -306,7 +306,7 @@
     renderList(idx.map((i) => shown[i]).filter(Boolean), shown.length, true);
   }
 
-  let seq = 0;
+  let seq = 0, gridMode = false; // gridMode: 넓게 볼 때 지역별 개수만 보이는 상태
   // ---------- 이름 검색 (12/21 벤치마킹 1) ----------
   let query = "";
   const norm = (v) => String(v || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[\s\-'’.,·()]/g, "");
@@ -345,25 +345,22 @@
     }
     if (layer === "stay") found = found.filter((r) => (((r[6] || {}).t === "homestay") === stayHome));
     const o = origin();
-    shown = found.map((r) => {
-      const x = r[6] || {};
-      return { cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x, d: distM(o, [r[0], r[1]]), shut: openNow(x) === false };
-    }).sort((a, b) => a.d - b.d);
+    shown = found.map((r) => place(c, r, o)).sort((a, b) => a.d - b.d);
     // 같은 자리에 이름만 다른 중복(호텔롯데 / (주)호텔롯데)은 하나만: 영어 이름처럼 보이는 쪽을 남김
     const eng = (p) => (/[A-Z].*[A-Z]|\s/.test(p.r || "") ? 1 : 0) - (/^\(주\)|주식회사/.test(p.n) ? 1 : 0);
     const best = new Map();
     for (const p of shown) { const k = p.lat + "," + p.lon, b = best.get(k); if (!b || eng(p) > eng(b)) best.set(k, p); }
-    shown = shown.filter((p) => best.get(p.lat + "," + p.lon) === p);
+    shown = onlyOpen(shown.filter((p) => best.get(p.lat + "," + p.lon) === p));
     shown.forEach((p, i) => { p.i = i; });
     listN = PAGE;
     hint("");
     map.getSource("grid").setData(EMPTY);
-    map.getSource("places").setData({ type: "FeatureCollection", features: shown.map((p) => ({
-      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i, s: p.shut ? 1 : 0 } })) });
+    gridMode = false;
+    drawPlaces();
     select(null);
     renderList(shown.slice(0, listN), shown.length);
     document.getElementById("nearbyCount").textContent = shown.length ? t("search_n").replace("{n}", shown.length.toLocaleString()) : "";
-    if (!shown.length) document.getElementById("list").innerHTML = `<li class="empty">${esc(t("search_none"))}</li>`;
+    if (!shown.length && !(openOnly && hasHours())) document.getElementById("list").innerHTML = `<li class="empty">${esc(t("search_none"))}</li>`;
   }
 
   async function refresh() {
@@ -396,12 +393,14 @@
       if (my !== seq) return;
       const o = origin(), box = viewBox(0);
       shown = near.filter((r) => inBox(box, r[0], r[1])).filter((r) => !(cat === "stay" && layer === "stay") || ((r[6] || {}).t === "homestay") === stayHome)
-        .map((r) => ({ cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x: r[6] || {}, d: distM(o, [r[0], r[1]]) }))
-        .sort((a, b) => a.d - b.d);
+        .map((r) => place(c, r, o)).sort((a, b) => a.d - b.d);
+      shown = onlyOpen(shown);
+      gridMode = true;
       shown.forEach((p, i) => { p.i = i; });
       listN = PAGE;
-      hint("");
-      renderList(shown.slice(0, listN), feats.reduce((a, f) => a + f.properties.count, 0));
+      const only = openOnly && hasHours();
+      hint(only ? t("open_zoom") : ""); // 지역별 숫자는 문 닫은 곳도 센 것이라 알려 줌
+      renderList(shown.slice(0, listN), only ? 0 : feats.reduce((a, f) => a + f.properties.count, 0));
       return;
     }
     hint("");
@@ -410,18 +409,17 @@
     const all = [];
     for (const r of rows) {
       if (!inBox(box, r[0], r[1])) continue;
-      const x = r[6] || {};
-      all.push({ cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x, d: distM(o, [r[0], r[1]]), shut: openNow(x) === false });
+      all.push(place(c, r, o));
     }
     all.sort((a, b) => a.d - b.d);
-    all.forEach((p, i) => { p.i = i; });
-    shown = all;
+    shown = onlyOpen(all);
+    shown.forEach((p, i) => { p.i = i; });
     listN = PAGE;
     map.getSource("grid").setData(EMPTY);
-    map.getSource("places").setData({ type: "FeatureCollection", features: all.map((p) => ({
-      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i, s: p.shut ? 1 : 0 } })) });
+    gridMode = false;
+    drawPlaces();
     select(null);
-    renderList(all.slice(0, listN), all.length);
+    renderList(shown.slice(0, listN), shown.length);
   }
 
   // 나라 코드(SG, GB...) → 고른 언어의 나라 이름
@@ -430,42 +428,62 @@
     catch (e) { return code; }
   }
 
-  // ---------- 지금 이용 가능? (한국 시간 기준, 모르면 null) ----------
-  // 공휴일(천문연 월력, 대체공휴일 포함). 해마다 다음 해 것을 더할 것
-  const HOLI = new Set(("2026-12-25,2027-01-01,2027-02-06,2027-02-07,2027-02-08,2027-02-09,2027-03-01,2027-05-01,2027-05-03,2027-05-05," +
-    "2027-05-13,2027-06-06,2027-07-17,2027-07-19,2027-08-15,2027-08-16,2027-09-14,2027-09-15,2027-09-16,2027-10-03,2027-10-04," +
-    "2027-10-09,2027-10-11,2027-12-25,2027-12-27").split(","));
-  // 병원·약국 x.w = "월,화,수,목,금,토,일,공휴일" 각 'HHMMHHMM' 또는 ''(쉼)
-  function kstNow() { const k = new Date(Date.now() + 9 * 3600e3); return { day: k.getUTCDay(), min: k.getUTCHours() * 60 + k.getUTCMinutes(), iso: k.toISOString().slice(0, 10) }; }
-  function slotOf(w, iso, day) { return w[HOLI.has(iso) ? 7 : (day + 6) % 7] || ""; }
-  function todayHours(x) {
-    if (!x || !x.w) return null;
-    const k = kstNow(), s = slotOf(x.w.split(","), k.iso, k.day);
-    const hm = (v) => String(+v.slice(0, 2) % 24).padStart(2, "0") + ":" + v.slice(2, 4); // 25:00 → 01:00
-    return s ? hm(s.slice(0, 4)) + "–" + hm(s.slice(4, 8)) : "";
+  // ---------- 지금 문 열었나? (계산은 hours.js. 한국 시간 기준, 모르면 null) ----------
+  const HOURS_CATS = ["toilet", "pharmacy", "medical"]; // 여는 시간 자료가 있는 분류
+  const SOON = 60; // 닫히기 몇 분 전부터 알려 줄지
+  const openState = (x) => window.KNMHours.state(x);
+  let openOnly = false;      // '지금 문 연 곳만' 단추(앱을 새로 열면 꺼진 상태로 시작)
+  let unknownRows = [];      // 단추를 켰을 때 뺀, 시간을 모르는 곳
+  const hasHours = () => HOURS_CATS.includes(cat);
+  function stateTag(p) {
+    if (p.st.o === false && p.x && p.x.er) return `<span class="er-tag">🚑 ${esc(t("has_er"))}</span>`; // 외래는 끝났어도 응급실이 있는 병원
+    if (p.st.o === false) return `<span class="shut-tag">${esc(t("closed_now"))}</span>`;
+    if (p.st.left !== null && p.st.left <= SOON) return `<span class="soon-tag">${esc(t("closes_in").replace("{n}", p.st.left))}</span>`;
+    return "";
   }
-  function openByWeek(w) {
-    const k = kstNow(), days = w.split(",");
-    const span = (s) => s && [+s.slice(0, 2) * 60 + +s.slice(2, 4), +s.slice(4, 6) * 60 + +s.slice(6, 8)];
-    const t = span(slotOf(days, k.iso, k.day));
-    if (t && (t[1] <= t[0] ? k.min >= t[0] || k.min < t[1] : k.min >= t[0] && k.min < t[1])) return true;
-    // 어제 시간이 자정을 넘기면(예: 0900~2500) 그 남은 시간
-    const y = new Date(Date.now() + 9 * 3600e3 - 864e5), ys = span(slotOf(days, y.toISOString().slice(0, 10), y.getUTCDay()));
-    if (ys && ys[1] > 1440 && k.min < ys[1] - 1440) return true;
-    return false;
+  const isShut = (p) => p.st.o === false && !p.x.er;
+  // 자료 한 줄 → 목록에 쓰는 한 곳
+  function place(c, r, o) {
+    const x = r[6] || {};
+    const p = { cat: c, lat: r[0], lon: r[1], n: r[2], r: r[3], a: r[4], p: r[5], x, d: distM(o, [r[0], r[1]]), st: openState(x) };
+    p.shut = isShut(p);
+    return p;
   }
-  function openNow(x) {
-    if (x && x.w) return openByWeek(x.w);
-    const o = x && x.o;
-    if (!o) return null;
-    if (/24\s*시간|24h/i.test(o)) return true;
-    const m = o.match(/(\d{1,2})\s*:\s*(\d{2})\s*[~\-]\s*(\d{1,2})\s*:\s*(\d{2})/);
-    if (!m) return null;
-    const a = +m[1] * 60 + +m[2], b = +m[3] * 60 + +m[4];
-    if (a === b) return true;
-    const k = new Date(Date.now() + 9 * 3600e3), now = k.getUTCHours() * 60 + k.getUTCMinutes();
-    return a < b ? now >= a && now < b : now >= a || now < b;
+  // 단추가 켜져 있으면 문 연 곳만 남기고, 시간을 모르는 곳은 따로 둔다(목록 끝에서 볼 수 있음)
+  function onlyOpen(list) {
+    unknownRows = [];
+    if (!openOnly || !hasHours()) return list;
+    unknownRows = list.filter((p) => p.st.o === null);
+    return list.filter((p) => p.st.o !== null && !p.shut);
   }
+  function drawPlaces() {
+    map.getSource("places").setData({ type: "FeatureCollection", features: shown.map((p) => ({
+      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i, s: p.shut ? 1 : 0 } })) });
+  }
+  function showUnknown() {
+    shown = shown.concat(unknownRows);
+    unknownRows = [];
+    shown.forEach((p, i) => { p.i = i; });
+    listN = Math.max(listN, shown.length < 200 ? shown.length : listN + PAGE);
+    if (!gridMode) drawPlaces();
+    renderList(shown.slice(0, listN), shown.length);
+  }
+  // 화면을 켜 둔 채 시간이 지나면 '닫힘'·'○분 뒤 닫음'만 제자리에서 고친다(목록 순서와 스크롤은 그대로)
+  function tickHours() {
+    if (!hasHours() || document.hidden || !shown.length) return;
+    let moved = false;
+    for (const p of shown) { if (!p.st) continue; p.st = openState(p.x); const s = isShut(p); if (s !== p.shut) { p.shut = s; moved = true; } }
+    document.querySelectorAll("#list li[data-i]").forEach((li) => {
+      const p = shown[+li.dataset.i], tag = li.querySelector(".st");
+      if (!p || !tag) return;
+      tag.innerHTML = stateTag(p);
+      li.classList.toggle("shut", p.shut);
+      li.querySelector(".num").style.background = p.shut ? CLOSED_HEX : p.cat.hex;
+    });
+    if (moved && map.getSource("places") && !gridMode) drawPlaces();
+  }
+  setInterval(tickHours, 30000);
+  document.addEventListener("visibilitychange", tickHours);
   const CLOSED_HEX = "#9aa0a6";
 
   // ---------- 이름·종류 ----------
@@ -524,8 +542,13 @@
         ${stayHome ? `<div class="warn">⚠️ ${esc(t("homestay_warn"))}</div>` : ""}`;
       document.getElementById("stayToggle").onclick = () => { stayHome = !stayHome; refresh(); };
     } else box.hidden = true;
-    if (!items.length) { ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : "no_results"))}</li>`; return; }
+    drawOpenBtn();
     ul.innerHTML = "";
+    if (!items.length) {
+      ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : openOnly && hasHours() ? "open_none" : "no_results"))}</li>`;
+      if (!subset) unknownBtn(ul);
+      return;
+    }
     if (subset) {
       const back = document.createElement("li");
       back.className = "empty";
@@ -546,9 +569,11 @@
         sub = w.range + " · " + (p.x.pl || p.a);
         if (w.on) badge = `<span class="now">${esc(t("now_on"))}</span>`;
       }
+      if (hasHours() && p.st.o === null) sub = t("hours_unknown") + " · " + sub; // 모르는 곳은 닫힌 것처럼 보이지 않게 글자로만
       const li = document.createElement("li");
       li.dataset.i = p.i;
-      if (p.shut) { li.classList.add("shut"); badge = `<span class="shut-tag">${esc(t("closed_now"))}</span>` + badge; }
+      if (p.shut) li.classList.add("shut");
+      badge = `<span class="st">${stateTag(p)}</span>` + badge;
       li.innerHTML = `<span class="num" style="background:${p.shut ? CLOSED_HEX : c.hex}">${c.icon}</span>
         <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
         <span class="li-dist">${fmtDist(p.d)}</span>`;
@@ -562,8 +587,23 @@
       more.innerHTML = `<button class="btn" type="button">${esc(t("show_more"))} (${(shown.length - items.length).toLocaleString()})</button>`;
       more.querySelector("button").onclick = () => { listN += PAGE; renderList(shown.slice(0, listN), shown.length); };
       ul.appendChild(more);
-    }
+    } else if (!subset) unknownBtn(ul);
   }
+  function unknownBtn(ul) {
+    if (!unknownRows.length) return;
+    const li = document.createElement("li");
+    li.className = "empty";
+    li.innerHTML = `<button class="btn" type="button">${esc(t("unknown_more").replace("{n}", unknownRows.length.toLocaleString()))}</button>`;
+    li.querySelector("button").onclick = showUnknown;
+    ul.appendChild(li);
+  }
+  function drawOpenBtn() {
+    const b = document.getElementById("openBtn");
+    b.hidden = !hasHours();
+    b.textContent = t("open_only");
+    b.setAttribute("aria-pressed", String(openOnly));
+  }
+  document.getElementById("openBtn").addEventListener("click", () => { openOnly = !openOnly; drawOpenBtn(); refresh(); });
 
   // ---------- 저장한 곳(12/22) ----------
   // 이 휴대폰(localStorage)에만 저장. 최대 50곳. 서버로 보내지 않음
@@ -625,12 +665,15 @@
     const x = p.x || {};
     let extra = "";
     // 병원·약국: 오늘 진료시간(국립중앙의료원 자료가 짝지어진 곳만)
-    { const th = todayHours(x); if (th !== null) extra += row(t("today_hours"), (th ? esc(th) : esc(t("closed_today"))) + (openNow(x) === false ? ` <span class="shut-tag">${esc(t("closed_now"))}</span>` : "")); }
+    const hs = HOURS_CATS.includes(p.cat.id) ? openState(x) : null;
+    const tag = hs ? " " + stateTag({ st: hs }) : "";
+    if (x.w) extra += row(t("today_hours"), (hs.today === null ? esc(t("hours_unknown")) : hs.today ? esc(hs.today) : esc(t("closed_today"))) + tag);
     if (x.er) extra += row("🚑", esc(t("has_er")));
     if (p.cat.id === "wifi") {
       if (x.ssid) extra += row(t("ssid"), esc(x.ssid));
     } else if (p.cat.id === "toilet") {
-      if (x.o) extra += row(t("open_hours"), esc(x.o) + (openNow(x) === false ? ` <span class="shut-tag">${esc(t("closed_now"))}</span>` : ""));
+      if (x.o) extra += row(t("open_hours"), esc(x.o) + tag);
+      if (x.rd) extra += row(t("record_date"), esc(x.rd));
       const tags = [x.h ? t("accessible") : "", x.b ? t("diaper") : ""].filter(Boolean);
       if (tags.length) extra += `<div class="tags">${tags.map((s) => `<span>${esc(s)}</span>`).join("")}</div>`;
     } else if (p.cat.id === "medical" && x.d && x.d.length) {
@@ -650,6 +693,8 @@
       if (x.fee) extra += row(t("fee"), esc(x.fee));
       if (x.ds) extra += row(t("about"), esc(x.ds));
     }
+    if (hs && (x.w || x.o)) extra += `<div class="row hours-note">${esc(t("hours_note"))}${p.p && p.cat.id !== "toilet" ? " " + esc(t("call_first")) : ""}</div>`;
+    else if (hs) extra += `<div class="row hours-note">${esc(t("hours_unknown"))}</div>`;
     const needTr = lang !== "ko" && (p.cat.id === "events" || p.cat.id === "food");
     const trText = [p.n, x.ds || x.m || "", x.fee || ""].filter(Boolean).join("\n");
     const showCall = p.p && p.cat.id !== "wifi" && p.cat.id !== "toilet";

@@ -684,3 +684,21 @@ Object.assign(window.DEPT, {
   };
   for (const l in L) if (window.I18N[l]) Object.assign(window.I18N[l], { loc_private: L[l][0], fare_vary: L[l][1], tip_vary: L[l][2] });
 })();
+
+// 12/23 '지금 문 연 곳만'(사장님 승인 "3번 나")과 자료 날짜 표현(법무). DeepL 번역을 짧게 다듬음, 원어민 확인 없음
+(function () {
+  const K = ["open_only", "closes_in", "hours_unknown", "unknown_more", "open_none", "open_zoom", "hours_note", "call_first", "record_date", "updated"];
+  const L = {
+    "en": ["Open now", "Closes in {n} min", "Hours unknown", "Show {n} more places with unknown hours", "No places listed as open now in this area. Try zooming out.", "Zoom in to see only the places open now", "Hours come from public records and may have changed.", "Call before you go.", "Date of this record", "Data last checked"],
+    "ko": ["지금 문 연 곳만", "{n}분 뒤 닫음", "시간 모름", "시간을 모르는 곳 {n}곳 더 보기", "이 근처에 지금 문 연 것으로 나온 곳이 없습니다. 지도를 넓혀 보세요.", "지도를 확대하면 지금 문 연 곳만 보입니다", "여는 시간은 공공 기록이라 바뀌었을 수 있습니다.", "가기 전에 전화해 보세요.", "기록 기준일", "자료 확인일"],
+    "ja": ["今開いている", "あと{n}分で終了", "営業時間不明", "営業時間が不明な場所をさらに{n}件表示", "このエリアに現在開いている場所は見つかりません。地図を縮小してみてください。", "地図を拡大すると、今開いている場所だけが表示されます", "営業時間は公的記録に基づくもので、変更されている可能性があります。", "お出かけの前に電話してください。", "この記録の日付", "データの最終確認"],
+    "zh-CN": ["现在开放", "{n}分钟后关门", "营业时间不详", "再显示 {n} 个营业时间不详的地点", "该区域目前没有显示为开放的地点。请尝试缩小地图。", "放大地图，仅查看现在开放的地点", "营业时间来自公共记录，可能已发生变更。", "出发前请先打电话。", "本记录的日期", "数据最后核查"],
+    "zh-TW": ["現在開放", "{n}分鐘後關門", "營業時間不詳", "再顯示 {n} 個營業時間不詳的地點", "此區域目前沒有顯示為開放的地點。請嘗試縮小地圖。", "放大地圖，只顯示現在開放的地點", "營業時間取自公共紀錄，可能已有變更。", "出發前請先致電。", "本紀錄的日期", "資料最後查核"],
+    "fr": ["Ouvert maintenant", "Ferme dans {n} min", "Horaires inconnus", "Afficher {n} autres lieux aux horaires inconnus", "Aucun lieu indiqué comme ouvert actuellement dans cette zone. Essayez de dézoomer.", "Zoomez pour ne voir que les lieux ouverts actuellement", "Les horaires proviennent de sources publiques et peuvent avoir changé.", "Appelez avant de partir.", "Date de cet enregistrement", "Dernière vérification des données"],
+    "es": ["Abierto ahora", "Cierra en {n} min", "Horario desconocido", "Mostrar {n} lugares más con horario desconocido", "No hay lugares que figuren como abiertos ahora en esta zona. Prueba a alejar el mapa.", "Acerca el mapa para ver solo los lugares abiertos ahora", "Los horarios proceden de registros públicos y pueden haber cambiado.", "Llama antes de ir.", "Fecha de este registro", "Última verificación de los datos"],
+    "pt": ["Aberto agora", "Fecha em {n} min", "Horário desconhecido", "Mostrar mais {n} locais com horário desconhecido", "Não há locais listados como abertos agora nesta área. Tente diminuir o zoom.", "Amplie o mapa para ver apenas os locais abertos agora", "Os horários vêm de registros públicos e podem ter mudado.", "Ligue antes de ir.", "Data deste registro", "Última verificação dos dados"],
+    "de": ["Jetzt geöffnet", "Schließt in {n} Min.", "Öffnungszeiten unbekannt", "{n} weitere Orte mit unbekannten Öffnungszeiten anzeigen", "In dieser Gegend sind derzeit keine geöffneten Orte aufgeführt. Verkleinere die Karte.", "Vergrößere die Karte, um nur jetzt geöffnete Orte zu sehen", "Die Öffnungszeiten stammen aus öffentlichen Daten und können sich geändert haben.", "Ruf an, bevor du losgehst.", "Datum dieses Eintrags", "Daten zuletzt geprüft"],
+    "ru": ["Открыто сейчас", "Закроется через {n} мин", "Часы работы неизвестны", "Показать ещё места с неизвестными часами работы: {n}", "В этом районе нет мест, отмеченных как открытые сейчас. Уменьшите масштаб карты.", "Увеличьте карту, чтобы видеть только открытые сейчас места", "Часы работы взяты из открытых государственных данных и могли измениться.", "Позвоните, прежде чем идти.", "Дата этой записи", "Данные проверены"],
+  };
+  for (const l in L) K.forEach((k, i) => { window.I18N[l][k] = L[l][i]; });
+})();

@@ -221,6 +221,9 @@ def toilet_row(r):
         x["h"] = 1
     if pick(r, "DIPERS_EXCHG_POSI"):
         x["b"] = 1
+    rd = pick(r, "REFERENCE_DATE")[:7]  # 원본 기준일(년-월). 오래된 기록이 많아 앱에 보여 준다(12/23 법무)
+    if re.fullmatch(r"20\d\d-\d\d", rd):
+        x["rd"] = rd
     tel = phone(r.get("PHONE_NUMBER"))
     st = station_name(name, tel)  # 지하철 화장실: '서울(1)' → '서울역 1호선'
     ko, en = st if st else (name, roman(name))
