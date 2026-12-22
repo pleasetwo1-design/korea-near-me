@@ -706,9 +706,26 @@
 
   // ---------- 부탁 카드 ----------
   const pIdx = () => DEPT_ORDER.indexOf(lang);
+  // ---------- 한국 번호 없이 쓰는 서비스(nonum.js) ----------
+  const nn = (k) => { const N = window.NONUM; if (!N) return ""; return (N.t[lang] || N.t.en)[k] || N.t.en[k]; };
+  function openNoNum() {
+    const N = window.NONUM; if (!N) return;
+    document.getElementById("phraseList").innerHTML = `<h2>📵 ${esc(nn(1))}</h2>
+      <p class="lead">${esc(nn(2))}</p>
+      <ul class="nonum-list">${N.items.map((it, k) => `<li><div class="nn-head"><span class="nn-ic">${it.icon}</span><b>${esc(it.name)}</b></div>
+        <p>${esc(nn(3 + k))}</p><a href="${it.url}" target="_blank" rel="noopener">${esc(nn(10))} ↗</a></li>`).join("")}</ul>
+      <p class="lead">🗣️ ${esc(nn(9))} <a href="tel:1330">📞 1330</a></p>
+      <p class="nn-note">${esc(nn(11))}</p>
+      <div class="btns"><button class="btn" type="button" id="nnBack">← ${esc(t("help_btn"))}</button><button class="btn" type="button" id="phClose">${esc(t("close"))}</button></div>`;
+    document.getElementById("phrases").hidden = false;
+    document.getElementById("phraseList").scrollTop = 0;
+    document.getElementById("nnBack").onclick = openPhrases;
+    document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
+  }
   function openPhrases() {
     const i = pIdx();
-    document.getElementById("phraseList").innerHTML = `<h2>🔁 ${esc(t("conv_title"))}</h2>
+    document.getElementById("phraseList").innerHTML = `${window.NONUM ? `<button class="nonum-open" type="button" id="nnOpen"><span>📵</span><span><b>${esc(nn(0))}</b><small>${esc(nn(1))}</small></span><span class="chev">›</span></button>` : ""}
+      <h2>🔁 ${esc(t("conv_title"))}</h2>
       <p class="lead">${esc(t("conv_note"))}</p>
       <div class="conv-btns">
         <a class="btn conv papago" href="https://papago.naver.com/?sk=${lang === "ko" ? "ko" : "auto"}&tk=${lang === "ko" ? "en" : "ko"}" target="_blank" rel="noopener">Papago</a>
@@ -719,6 +736,7 @@
       ${PHRASES.map((ph) => `<button class="phrase-item" type="button" data-ph="${ph.id}"><span>${ph.icon}</span><span>${esc(lang === "ko" ? ph.ko.split("\n")[0] : ph.title[i] || ph.title[0])}</span></button>`).join("")}
       <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
     document.getElementById("phrases").hidden = false;
+    const nb = document.getElementById("nnOpen"); if (nb) nb.onclick = openNoNum;
     document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
   }
   document.getElementById("helpBtn").addEventListener("click", openPhrases);

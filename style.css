@@ -169,3 +169,16 @@ h1 { font-size: 17px; margin: 0; }
 .saved-list li { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .saved-list .li-main { flex: 1; min-width: 0; }
 .saved-list .li-sub { color: var(--sub); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* 한국 번호 없이 쓰는 서비스 */
+.nonum-open { display: flex; gap: 12px; align-items: center; width: 100%; padding: 12px; margin: 0 0 14px; border: 1px solid var(--line); border-radius: 12px; background: #f4f8ff; color: var(--ink); text-align: left; cursor: pointer; font-size: 15px; }
+.nonum-open > span:first-child { font-size: 24px; }
+.nonum-open small { display: block; color: #555; font-size: 13px; margin-top: 2px; }
+.nonum-open .chev { margin-left: auto; font-size: 22px; color: #888; }
+.nonum-list { list-style: none; margin: 0; padding: 0; }
+.nonum-list li { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.nonum-list .nn-head { display: flex; gap: 8px; align-items: center; font-size: 16px; }
+.nonum-list .nn-ic { font-size: 22px; }
+.nonum-list p { margin: 6px 0; font-size: 14px; line-height: 1.5; color: #333; }
+.nonum-list a { font-size: 14px; }
+.nn-note { font-size: 12px; color: #777; margin: 8px 0 0; }
