@@ -726,10 +726,24 @@
   function closeDetail() { document.getElementById("detail").hidden = true; }
   document.getElementById("detail").addEventListener("click", (e) => { if (e.target.id === "detail") closeDetail(); });
 
+  // 예상 택시 요금(서울 중형 미터 요금, 2023.2.1 시행표: 주간 1.6km 4,800원·131m당 100원, 22~23·02~04시 5,800·120, 23~02시 6,700·140).
+  // 도로 거리는 직선의 1.3~1.7배로 어림(시간 요금·막힘 포함한 폭). 내 위치가 없거나 300m 미만·80km 넘으면 숨김.
+  function taxiFare(p) {
+    if (!me) return null;
+    const d = distM(me, [p.lat, p.lon]);
+    if (d < 300 || d > 80000) return null;
+    const h = Math.floor(kstNow().min / 60);
+    const [base, unit] = h === 23 || h < 2 ? [6700, 140] : (h === 22 || (h >= 2 && h < 4)) ? [5800, 120] : [4800, 100];
+    const f = (m) => base + Math.ceil(Math.max(0, m - 1600) / 131) * unit;
+    const r100 = (v) => Math.round(v / 100) * 100;
+    return [r100(f(d * 1.3)), r100(f(d * 1.7))].map((v) => v.toLocaleString("en-US"));
+  }
   function openDriver(p) {
+    const fare = taxiFare(p);
     document.getElementById("driverBox").innerHTML = `<div class="big">${esc(p.n)}</div><div class="addr">${esc(p.a)}</div>
-      <div class="note">이곳으로 가 주세요.</div>
+      <div class="note">이곳으로 가 주세요. 미터기 켜 주세요.</div>
       ${lang === "ko" ? "" : `<div class="tr">${esc(t("driver_note"))}</div>`}
+      ${fare ? `<div class="fare"><b>🚕 ${esc(t("fare_est").replace("{a}", fare[0]).replace("{b}", fare[1]))}</b><span>${esc(t("fare_how"))}</span><span>${esc(t("fare_meter"))}</span></div>` : ""}
       <div class="btns"><button class="btn wide" type="button" id="driverClose">${esc(t("close"))}</button></div>`;
     document.getElementById("driver").hidden = false;
     document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; };

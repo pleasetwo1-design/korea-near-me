@@ -170,3 +170,6 @@ h1 { font-size: 17px; margin: 0; }
 .search input::-webkit-search-cancel-button { display: none; }
 .search button { position: absolute; right: 22px; top: calc(50% - 3px); transform: translateY(-50%); width: 34px; height: 34px; border: 0; border-radius: 50%; background: #e5e7eb; color: #374151; font-size: 14px; cursor: pointer; }
 .search button[hidden] { display: none; }
+#driverBox .fare { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line, #e3e6ea); border-radius: 12px; text-align: left; display: grid; gap: 6px; font-size: 14px; }
+#driverBox .fare b { font-size: 16px; }
+#driverBox .fare span { color: var(--sub); }
