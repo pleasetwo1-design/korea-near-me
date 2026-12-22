@@ -2,7 +2,7 @@
 import html
 import os
 
-BASE = "https://pleasetwo1-design.github.io/korea-near-me/"
+BASE = "https://near.gotganlink.com/"
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 P = {
  "en": ("Korea Near Me — Free Wi-Fi, toilets, clinics & SOS map for travelers in Korea",

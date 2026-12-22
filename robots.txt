@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://pleasetwo1-design.github.io/korea-near-me/sitemap.xml
+Sitemap: https://near.gotganlink.com/sitemap.xml
