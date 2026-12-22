@@ -149,8 +149,6 @@ h1 { font-size: 17px; margin: 0; }
   #lang { max-width: 66px; }
   .sos-btn, .help-btn { padding: 6px 6px; }
 }
-/* 12/22 뒤로 두 번 종료(공통 v4.1) 안내: 프랑스어·독일어처럼 긴 문장은 줄바꿈 */
-body #ggt { white-space: normal; word-break: keep-all; }
 /* 영업시간 밖(지금 닫힘) */
 #list li.shut .li-name, #list li.shut .li-sub { color: #8a8f95; }
 .shut-tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: #e8eaed; color: #5f6368; font-size: 12px; font-weight: 700; vertical-align: 1px; }
