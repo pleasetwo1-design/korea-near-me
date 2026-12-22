@@ -676,9 +676,12 @@
     return m ? `0${m[1]}-${m[2]}-${m[3]}` : "";
   }
   const OSM_CATS = ["embassy", "police", "atm"];
+  // 지도 자료의 번호가 자릿수부터 틀린 대사관: 각 대사관 공식 누리집 번호(2026-12-23 확인). 지도 자료가 고쳐지면 그쪽을 쓴다.
+  // seoul.thaiembassy.org · norway.no · mzv.gov.cz/seoul · seul.consulado.gov.co
+  const EMB_TEL = { TH: "02-790-2955", NO: "02-727-7100", CZ: "02-725-6765", CO: "02-720-1361" };
   function openDetail(p) {
     const x = p.x || {};
-    const tel = OSM_CATS.includes(p.cat.id) ? cleanTel(p.p) : p.p;
+    const tel = OSM_CATS.includes(p.cat.id) ? cleanTel(p.p) || (p.cat.id === "embassy" && p.p && EMB_TEL[x.c]) || "" : p.p;
     let extra = "";
     // 병원·약국: 오늘 진료시간(국립중앙의료원 자료가 짝지어진 곳만)
     const hs = HOURS_CATS.includes(p.cat.id) ? openState(x) : null;
