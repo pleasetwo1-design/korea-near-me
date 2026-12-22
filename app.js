@@ -566,7 +566,20 @@
   // ---------- 저장한 곳(12/22) ----------
   // 이 휴대폰(localStorage)에만 저장. 최대 50곳. 서버로 보내지 않음
   const SAVE_KEY = "knm-saved";
-  function savedList() { try { const v = JSON.parse(store.get(SAVE_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  // 한 줄씩 검사: 잘못된 줄만 빼서 knm-saved.broken에 보관하고 나머지는 살린다(점검 기준 12/22)
+  let savedBad = false; // 통째로 읽지 못했으면 덮어쓰지 않음
+  const okRow = (v) => v && typeof v === "object" && typeof v.id === "string" && typeof v.c === "string" && Number.isFinite(v.lat) && Number.isFinite(v.lon);
+  function keepBroken(rows) { try { const b = JSON.parse(store.get(SAVE_KEY + ".broken") || "[]"); store.set(SAVE_KEY + ".broken", JSON.stringify((Array.isArray(b) ? b : []).concat(rows).slice(-50))); } catch (e) { /* 보관 실패는 무시 */ } }
+  function savedList() {
+    const raw = store.get(SAVE_KEY);
+    if (!raw) return [];
+    let v;
+    try { v = JSON.parse(raw); } catch (e) { if (!savedBad) { savedBad = true; keepBroken([raw]); } return []; }
+    if (!Array.isArray(v)) { if (!savedBad) { savedBad = true; keepBroken([v]); } return []; }
+    const good = v.filter(okRow);
+    if (good.length !== v.length) { keepBroken(v.filter((r) => !okRow(r))); store.set(SAVE_KEY, JSON.stringify(good)); }
+    return good;
+  }
   const savedId = (p) => p.cat.id + ":" + p.lat.toFixed(5) + "," + p.lon.toFixed(5);
   function isSaved(p) { const id = savedId(p); return savedList().some((v) => v.id === id); }
   function toggleSaved(p) {
@@ -574,6 +587,7 @@
     let l = savedList();
     if (l.some((v) => v.id === id)) l = l.filter((v) => v.id !== id);
     else l.unshift({ id, c: p.cat.id, lat: p.lat, lon: p.lon, n: p.n, r: p.r, a: p.a, p: p.p, x: p.x || {} });
+    if (savedBad) { store.set(SAVE_KEY + ".old", store.get(SAVE_KEY) || ""); savedBad = false; } // 깨진 원본은 .old로 남기고 새로 저장
     store.set(SAVE_KEY, JSON.stringify(l.slice(0, 50)));
     updateSavedBtn();
   }
