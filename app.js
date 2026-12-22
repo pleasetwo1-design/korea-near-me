@@ -6,7 +6,9 @@
   // 숙소 예약 제휴. 아고다 제휴는 CJ를 거쳐 가입한다(12/20 확인). CJ에서 받은 딥링크 앞부분
   // (예: https://www.anrdoezrs.net/click-<PID>-<AID>?url=)을 agodaCj에 넣으면 숙소 화면에 예약 버튼이 나온다.
   // 비어 있으면 버튼 숨김.
-  const AFF = { agodaCj: "" };
+  // eSIM 제휴(Airalo, Impact 경유, 12/21 신청). 승인 뒤 Impact에서 받은 추적 링크를 airalo에 넣으면
+  // 와이파이 상세 화면에 eSIM 버튼과 수수료 고지가 나온다. 비어 있으면 숨김.
+  const AFF = { agodaCj: "", airalo: "" };
 
   const CATS = [
     { id: "wifi", icon: "📶", hex: "#0f6fff" },
@@ -572,6 +574,7 @@
     if (x.er) extra += row("🚑", esc(t("has_er")));
     if (p.cat.id === "wifi") {
       if (x.ssid) extra += row(t("ssid"), esc(x.ssid));
+      if (AFF.airalo) extra += `<div class="row esim-hint">${esc(t("esim_hint"))}</div>`;
     } else if (p.cat.id === "toilet") {
       if (x.o) extra += row(t("open_hours"), esc(x.o) + (openNow(x) === false ? ` <span class="shut-tag">${esc(t("closed_now"))}</span>` : ""));
       const tags = [x.h ? t("accessible") : "", x.b ? t("diaper") : ""].filter(Boolean);
@@ -624,6 +627,8 @@
         ${needTr ? `<a class="btn" href="${trLink(trText)}" target="_blank" rel="noopener">🌐 ${esc(t("translate"))}</a>` : ""}
         ${x.url && /^https?:/.test(x.url) ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">🔗 ${esc(t("website"))}</a>` : ""}
         ${p.cat.id === "stay" && agoda && x.t !== "homestay" ? `<div class="row aff-note">${esc(t("aff_note"))}</div>` : ""}
+        ${p.cat.id === "wifi" && AFF.airalo ? `<a class="btn" href="${esc(AFF.airalo)}" target="_blank" rel="noopener sponsored">📱 ${esc(t("esim_btn"))}</a>
+        <div class="row aff-note" style="grid-column:1/-1">${esc(t("esim_note"))}</div>` : ""}
         <button class="btn wide" type="button" id="btnClose">${esc(t("close"))}</button>
       </div>`;
     document.getElementById("detail").hidden = false;

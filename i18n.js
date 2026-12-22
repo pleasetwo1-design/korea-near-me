@@ -627,3 +627,20 @@ Object.assign(window.DEPT, {
   };
   for (const l in add) Object.assign(window.I18N[l], add[l]);
 })();
+
+// 12/22 eSIM 제휴 링크(Airalo). 문구는 DeepL 번역(독일어 2번째 줄은 존댓말로 맞춤)
+(function () {
+  const L = {
+    en: ["Get a Korea eSIM (Airalo)", "No Wi-Fi? A travel eSIM gives you mobile data across Korea.", "This link may earn us a small commission. Your price stays the same."],
+    ja: ["韓国のeSIM（Airalo）を入手する", "Wi-Fiが使えない？ 旅行用eSIMなら、韓国全土でモバイルデータ通信が利用できます。", "このリンクから購入いただくと、当サイトに少額の手数料が入る場合があります。商品価格は変わりません。"],
+    "zh-CN": ["办理韩国eSIM（Airalo）", "没有Wi-Fi？旅行eSIM可让您在韩国全境畅享移动数据。", "通过此链接购买，我们可能会获得少量佣金。您支付的价格保持不变。"],
+    "zh-TW": ["申辦韓國 eSIM（Airalo）", "沒有 Wi-Fi？旅行用 eSIM 讓您在韓國各地都能使用行動數據。", "透過此連結購買，我們可能會獲得一小筆佣金。您支付的價格保持不變。"],
+    fr: ["Obtenir une eSIM pour la Corée (Airalo)", "Pas de Wi-Fi ? Une eSIM de voyage vous donne accès à Internet mobile partout en Corée.", "Ce lien peut nous rapporter une petite commission. Le prix reste le même pour vous."],
+    es: ["Consigue una eSIM para Corea (Airalo)", "¿No hay Wi-Fi? Una eSIM de viaje te ofrece datos móviles en toda Corea.", "Este enlace puede generarnos una pequeña comisión. El precio para ti sigue siendo el mismo."],
+    pt: ["Adquira um eSIM para a Coreia (Airalo)", "Não tem Wi-Fi? Um eSIM para viagem oferece dados móveis em toda a Coreia.", "Este link pode nos render uma pequena comissão. O preço para você continua o mesmo."],
+    de: ["eSIM für Korea holen (Airalo)", "Kein WLAN? Mit einer Reise-eSIM haben Sie in ganz Korea mobiles Internet.", "Über diesen Link erhalten wir möglicherweise eine kleine Provision. Der Preis für Sie bleibt unverändert."],
+    ru: ["Купить eSIM для Кореи (Airalo)", "Нет Wi-Fi? С туристической eSIM вы сможете пользоваться мобильным интернетом по всей Корее.", "По этой ссылке мы можем получить небольшую комиссию. Цена для вас останется прежней."],
+    ko: ["한국용 eSIM 보기 (Airalo)", "와이파이가 없나요? 여행용 eSIM이 있으면 한국 어디서나 모바일 데이터를 쓸 수 있습니다.", "이 링크로 구매하시면 저희가 소정의 수수료를 받을 수 있습니다. 내시는 가격은 같습니다."],
+  };
+  for (const l in L) if (window.I18N[l]) { window.I18N[l].esim_btn = L[l][0]; window.I18N[l].esim_hint = L[l][1]; window.I18N[l].esim_note = L[l][2]; }
+})();
