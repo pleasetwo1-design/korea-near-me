@@ -685,6 +685,7 @@
     const tag = hs ? " " + stateTag({ st: hs }) : "";
     if (x.w) extra += row(t("today_hours"), (hs.today === null ? esc(t("hours_unknown")) : hs.today ? esc(hs.today) : esc(t("closed_today"))) + tag);
     if (x.er) extra += row("🚑", esc(t("has_er"))) + `<div class="row hours-note">${esc(t("er_note"))}</div>`;
+    if (p.cat.id === "embassy" && tel) extra += `<div class="row">📞 ${esc(tel)}</div>`;
     if (p.cat.id === "wifi") {
       if (x.ssid) extra += row(t("ssid"), esc(x.ssid));
     } else if (p.cat.id === "toilet") {
@@ -728,7 +729,7 @@
       <div class="row">${esc(p.a)}</div>
       ${extra}
       <div class="btns">
-        ${showCall ? `<a class="btn primary" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}${p.cat.id === "embassy" ? " " + esc(tel) : ""}</a>` : ""}
+        ${showCall ? `<a class="btn primary" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}</a>` : ""}
         <a class="btn${showCall ? "" : " primary"}" href="${google}" target="_blank" rel="noopener">🧭 Google Maps</a>
         <a class="btn" href="${kakao}" target="_blank" rel="noopener">🧭 Kakao Map</a>
         <a class="btn" href="${naver}" target="_blank" rel="noopener">🧭 Naver Map</a>
