@@ -190,5 +190,5 @@ h1 { font-size: 17px; margin: 0; }
 .open-btn[aria-pressed="true"] { background: #0b7a3b; border-color: #0b7a3b; color: #fff; }
 .open-btn[hidden] { display: none; }
 .soon-tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: #fff1d6; color: #8a4b00; font-size: 12px; font-weight: 700; vertical-align: 1px; }
-.er-tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: #fde8e8; color: #a61b1b; font-size: 12px; font-weight: 700; vertical-align: 1px; }
+.er-tag { display: block; width: fit-content; max-width: 100%; margin-bottom: 3px; padding: 1px 8px; border-radius: 10px; white-space: normal; background: #fde8e8; color: #a61b1b; font-size: 12px; font-weight: 700; vertical-align: 1px; }
 .hours-note { color: var(--sub); font-size: 13px; }

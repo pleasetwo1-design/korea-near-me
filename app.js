@@ -436,7 +436,7 @@
   let unknownRows = [];      // 단추를 켰을 때 뺀, 시간을 모르는 곳
   const hasHours = () => HOURS_CATS.includes(cat);
   function stateTag(p) {
-    if (p.st.o === false && p.x && p.x.er) return `<span class="er-tag">🚑 ${esc(t("has_er"))}</span>`; // 외래는 끝났어도 응급실이 있는 병원
+    if (p.st.o === false && p.x && p.x.er) return `<span class="er-tag">🚑 ${esc(t("er_only"))}</span>`; // 외래는 닫혔지만 응급실이 있는 병원(법무 12/23: 외래가 닫힌 것을 꼭 적음)
     if (p.st.o === false) return `<span class="shut-tag">${esc(t("closed_now"))}</span>`;
     if (p.st.left !== null && p.st.left <= SOON) return `<span class="soon-tag">${esc(t("closes_in").replace("{n}", p.st.left))}</span>`;
     return "";
@@ -668,7 +668,7 @@
     const hs = HOURS_CATS.includes(p.cat.id) ? openState(x) : null;
     const tag = hs ? " " + stateTag({ st: hs }) : "";
     if (x.w) extra += row(t("today_hours"), (hs.today === null ? esc(t("hours_unknown")) : hs.today ? esc(hs.today) : esc(t("closed_today"))) + tag);
-    if (x.er) extra += row("🚑", esc(t("has_er")));
+    if (x.er) extra += row("🚑", esc(t("has_er"))) + `<div class="row hours-note">${esc(t("er_note"))}</div>`;
     if (p.cat.id === "wifi") {
       if (x.ssid) extra += row(t("ssid"), esc(x.ssid));
     } else if (p.cat.id === "toilet") {
