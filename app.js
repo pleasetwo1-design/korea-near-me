@@ -551,7 +551,8 @@
       li.innerHTML = `<span class="num" style="background:${p.shut ? CLOSED_HEX : c.hex}">${c.icon}</span>
         <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
         <span class="li-dist">${fmtDist(p.d)}</span>`;
-      li.addEventListener("click", () => { select(p); map.panTo([p.lon, p.lat]); openDetail(p); });
+      // 지도 안에 이미 보이는 곳이면 지도를 옮기지 않는다(옮기면 목록이 새로 만들어져 보던 가까운 곳들이 사라짐)
+      li.addEventListener("click", () => { select(p); if (query || !inBox(viewBox(0), p.lat, p.lon)) map.panTo([p.lon, p.lat]); openDetail(p); });
       ul.appendChild(li);
     });
     if (!subset && shown.length > items.length) {
