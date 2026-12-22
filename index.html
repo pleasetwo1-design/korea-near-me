@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <!-- 플레이 앱을 새로 켰을 때만, 아이콘 화면이 너무 빨리 지나가지 않게 0.5초까지 붙잡는다 -->
 <script>(function(){try{var n=performance.getEntriesByType('navigation')[0];if(!/^android-app:/.test(document.referrer)||(n&&n.type!=='navigate'))return;while(performance.now()<500){}}catch(e){}})()</script>
+<!-- 웰컴 화면은 인터넷 창에서만. 앱으로 켰을 때는 welcome.js가 스스로 빠진다 -->
+<script src="welcome.js?v=4" data-name="Korea Near Me" data-line="Travel map for visitors to Korea" data-icon="icons/icon-192.png" data-color="#d9472b" data-tile="1"></script>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Korea Near Me — Free Wi-Fi, toilets, clinics & SOS map for travelers in Korea</title>
 <meta name="description" content="Find free Wi-Fi, public toilets, clinics, pharmacies, hotels and festivals near you in Korea, plus SOS numbers 112, 119 and 1330. 10 languages, free, no sign-up.">
