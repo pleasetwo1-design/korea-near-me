@@ -21,8 +21,8 @@
 ## 자세한 설명 (영어 기본, 다른 언어는 같은 내용 번역)
 Travelling in Korea? Korea Near Me shows what you need around you — on one simple map, in 10 languages.
 
+• Public toilets (opening hours, accessible toilets)
 • Free public Wi-Fi spots
-• Public toilets (opening hours, accessible toilets, baby changing)
 • Clinics & hospitals with their departments, and pharmacies
 • Hotels, hostels and hanok stays
 • Festivals and events happening now

@@ -9,7 +9,7 @@ window.LANGS = [
 
 window.I18N = {
   en: {
-    tagline: "Free Wi-Fi, clinics & pharmacies around you",
+    tagline: "Toilets, pharmacies, clinics & free Wi-Fi around you",
     cat_wifi: "Free Wi-Fi", cat_medical: "Clinics & Hospitals", cat_pharmacy: "Pharmacies",
     cat_restaurant: "Tourist Restaurants", cat_stay: "Guesthouses",
     near_me: "Near me", locating: "Finding your location…",
@@ -28,7 +28,7 @@ window.I18N = {
     t_hanok: "Hanok stay",
   },
   ja: {
-    tagline: "近くの無料Wi-Fi・病院・薬局",
+    tagline: "近くのトイレ・薬局・病院・無料Wi-Fi",
     cat_wifi: "無料Wi-Fi", cat_medical: "病院・医院", cat_pharmacy: "薬局",
     cat_restaurant: "観光レストラン", cat_stay: "ゲストハウス",
     near_me: "現在地", locating: "現在地を確認しています…",
@@ -44,7 +44,7 @@ window.I18N = {
     t_restaurant: "観光レストラン", t_homestay: "ゲストハウス", t_hanok: "韓屋ステイ",
   },
   "zh-CN": {
-    tagline: "附近的免费Wi-Fi、诊所和药店",
+    tagline: "附近的厕所、药店、诊所和免费Wi-Fi",
     cat_wifi: "免费Wi-Fi", cat_medical: "诊所和医院", cat_pharmacy: "药店",
     cat_restaurant: "旅游餐厅", cat_stay: "民宿",
     near_me: "我的位置", locating: "正在获取您的位置…",
@@ -60,7 +60,7 @@ window.I18N = {
     t_restaurant: "旅游餐厅", t_homestay: "民宿", t_hanok: "韩屋住宿",
   },
   "zh-TW": {
-    tagline: "附近的免費Wi-Fi、診所和藥局",
+    tagline: "附近的廁所、藥局、診所和免費Wi-Fi",
     cat_wifi: "免費Wi-Fi", cat_medical: "診所和醫院", cat_pharmacy: "藥局",
     cat_restaurant: "觀光餐廳", cat_stay: "民宿",
     near_me: "我的位置", locating: "正在取得您的位置…",
@@ -76,7 +76,7 @@ window.I18N = {
     t_restaurant: "觀光餐廳", t_homestay: "民宿", t_hanok: "韓屋住宿",
   },
   fr: {
-    tagline: "Wi-Fi gratuit, cliniques et pharmacies autour de vous",
+    tagline: "Toilettes, pharmacies, cliniques et Wi-Fi gratuit autour de vous",
     cat_wifi: "Wi-Fi gratuit", cat_medical: "Cliniques et hôpitaux", cat_pharmacy: "Pharmacies",
     cat_restaurant: "Restaurants touristiques", cat_stay: "Maisons d'hôtes",
     near_me: "Autour de moi", locating: "Recherche de votre position…",
@@ -95,7 +95,7 @@ window.I18N = {
     t_hanok: "Séjour en hanok",
   },
   es: {
-    tagline: "Wi-Fi gratis, clínicas y farmacias cerca de ti",
+    tagline: "Baños, farmacias, clínicas y Wi-Fi gratis cerca de ti",
     cat_wifi: "Wi-Fi gratis", cat_medical: "Clínicas y hospitales", cat_pharmacy: "Farmacias",
     cat_restaurant: "Restaurantes turísticos", cat_stay: "Casas de huéspedes",
     near_me: "Cerca de mí", locating: "Buscando tu ubicación…",
@@ -114,7 +114,7 @@ window.I18N = {
     t_hanok: "Estancia en hanok",
   },
   pt: {
-    tagline: "Wi-Fi grátis, clínicas e farmácias perto de você",
+    tagline: "Banheiros, farmácias, clínicas e Wi-Fi grátis perto de você",
     cat_wifi: "Wi-Fi grátis", cat_medical: "Clínicas e hospitais", cat_pharmacy: "Farmácias",
     cat_restaurant: "Restaurantes turísticos", cat_stay: "Pousadas",
     near_me: "Perto de mim", locating: "Procurando sua localização…",
@@ -133,7 +133,7 @@ window.I18N = {
     t_hanok: "Hospedagem em hanok",
   },
   de: {
-    tagline: "Kostenloses WLAN, Arztpraxen und Apotheken in deiner Nähe",
+    tagline: "Toiletten, Apotheken, Arztpraxen und kostenloses WLAN in deiner Nähe",
     cat_wifi: "Gratis-WLAN", cat_medical: "Praxen & Kliniken", cat_pharmacy: "Apotheken",
     cat_restaurant: "Touristenrestaurants", cat_stay: "Gästehäuser",
     near_me: "In meiner Nähe", locating: "Standort wird ermittelt…",
@@ -152,7 +152,7 @@ window.I18N = {
     t_hanok: "Hanok-Unterkunft",
   },
   ru: {
-    tagline: "Бесплатный Wi-Fi, клиники и аптеки рядом с вами",
+    tagline: "Туалеты, аптеки, клиники и бесплатный Wi-Fi рядом с вами",
     cat_wifi: "Бесплатный Wi-Fi", cat_medical: "Клиники и больницы", cat_pharmacy: "Аптеки",
     cat_restaurant: "Туристические рестораны", cat_stay: "Гостевые дома",
     near_me: "Рядом со мной", locating: "Определяем ваше местоположение…",
@@ -171,7 +171,7 @@ window.I18N = {
     t_hanok: "Проживание в ханоке",
   },
   ko: {
-    tagline: "내 주변 무료 와이파이·병원·약국",
+    tagline: "내 주변 화장실·약국·병원·무료 와이파이",
     cat_wifi: "무료 와이파이", cat_medical: "병원·의원", cat_pharmacy: "약국",
     cat_restaurant: "관광식당", cat_stay: "외국인 민박·한옥",
     near_me: "내 위치", locating: "위치를 찾는 중…",

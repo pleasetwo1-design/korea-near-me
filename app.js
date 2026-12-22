@@ -9,10 +9,11 @@
   const AFF = { agodaCj: "" };
 
   const CATS = [
-    { id: "wifi", icon: "📶", hex: "#0f6fff" },
+    // 순서: 급할 때 찾는 것부터(12/22 사장님). 첫 번째가 처음 열 때 골라져 있는 분류
     { id: "toilet", icon: "🚻", hex: "#0e9aa7" },
-    { id: "medical", icon: "🏥", hex: "#e5484d" },
     { id: "pharmacy", icon: "💊", hex: "#12a150" },
+    { id: "medical", icon: "🏥", hex: "#e5484d" },
+    { id: "wifi", icon: "📶", hex: "#0f6fff" },
     { id: "food", icon: "🍽️", hex: "#f08c00" },
     { id: "events", icon: "🎉", hex: "#d6409f" },
     { id: "stay", icon: "🏠", hex: "#8e4ec6" },
@@ -136,8 +137,8 @@
 
   function renderCats() {
     const cats = availableCats();
-    if (meta && !cats.find((c) => c.id === cat)) cat = cats[0].id; // 기본: 첫 번째(무료 와이파이)
-    if (!cat) cat = "wifi";
+    if (meta && !cats.find((c) => c.id === cat)) cat = cats[0].id; // 기본: 첫 번째(화장실)
+    if (!cat) cat = CATS[0].id;
     document.getElementById("cats").innerHTML = cats.map((c) => {
       const on = c.id === cat;
       return `<button class="chip" type="button" role="tab" data-cat="${c.id}" aria-selected="${on}" style="${on ? "background:" + c.hex + ";border-color:" + c.hex : ""}">
