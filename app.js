@@ -894,6 +894,36 @@
     };
     window.ggExitMsg = () => t("exit_again");
     window.gtBack = () => { if (!box.value) return false; box.value = ""; box.blur(); run(); return true; };
+    // PC 뒤로(12/22 개발전략 기준): 휴대폰은 exit-guard.js(v4.1.3)가 위 두 훅으로 처리하므로 PC에서만 켠다.
+    // 창(상세·부탁·택시 카드)이 열리거나 검색을 시작할 때 기록 1개를 쌓고, 뒤로를 누르면 위에서부터 하나만 닫는다.
+    // 닫기 버튼으로 이미 닫힌 창의 기록은 뒤로 때 건너뛴다(한 번 더 뒤로).
+    const phone = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || "") || (window.matchMedia && matchMedia("(pointer: coarse)").matches) ||
+      (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || window.navigator.standalone === true || /^android-app:\/\//.test(document.referrer || "");
+    if (!phone && !/[?&]exitguard=force/.test(location.search)) {
+      let byBack = false, skip = 0, qPushed = false;
+      const push = () => { try { history.pushState({ knmOv: 1 }, ""); } catch (e) { /* 무시 */ } };
+      // 점검표 2-1: 닫기 버튼(X)으로 닫으면 쌓아 둔 기록을 조용히 되돌려 남기지 않는다(새로 쌓지 않음)
+      const unpush = () => { if (history.state && history.state.knmOv) { skip++; history.back(); } };
+      const mo = new MutationObserver((ms) => ms.forEach((m) => {
+        if (m.target.hidden ? m.oldValue !== null : m.oldValue === null) return; // 보임↔숨김이 실제로 바뀐 것만
+        if (!m.target.hidden) push();
+        else if (!byBack) unpush();
+      }));
+      ["detail", "phrases", "driver"].forEach((id) => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ["hidden"], attributeOldValue: true }); });
+      box.addEventListener("input", () => {
+        if (box.value && !qPushed) { qPushed = true; push(); }
+        else if (!box.value && qPushed && !byBack) { qPushed = false; unpush(); }
+      });
+      clr.addEventListener("click", () => { if (qPushed && !byBack) { qPushed = false; unpush(); } });
+      window.addEventListener("popstate", () => {
+        if (skip) { skip--; return; }
+        byBack = true;
+        try {
+          if (window.ggCloseTop()) return;
+          if (qPushed) { qPushed = false; window.gtBack(); }
+        } finally { setTimeout(() => { byBack = false; }, 0); }
+      });
+    }
   })();
   renderText();
   fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json()).then((m) => {
