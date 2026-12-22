@@ -115,7 +115,9 @@
 
   const catById = (id) => CATS.find((c) => c.id === id);
   function availableCats() {
-    return CATS.filter((c) => c.id === "events" ? true : meta && meta.layers[c.id === "food" ? "food" : c.id]);
+    // 자료 목록이 오기 전에도 단추 자리를 채워 둔다(웰컴 화면을 뺀 뒤 첫 화면이 비어 보이지 않게). 숨긴 맛집만 뺀다
+    if (!meta) return CATS.filter((c) => c.id !== "food");
+    return CATS.filter((c) => c.id === "events" || meta.layers[c.id]);
   }
 
   // ---------- 화면 문구 ----------
@@ -367,6 +369,8 @@
   async function refresh() {
     const my = ++seq;
     const c = catById(cat);
+    // 자료 목록이 오기 전에 누르면 "근처에 없습니다"라고 하지 않고 비워 둔다. 자료가 오면 다시 불린다
+    if (!meta && cat !== "events") { document.getElementById("list").innerHTML = ""; return; }
     if (!map.getSource("places") && !map.isStyleLoaded()) { setTimeout(refresh, 300); return; }
     setupLayers();
     paintColor(c.hex);
