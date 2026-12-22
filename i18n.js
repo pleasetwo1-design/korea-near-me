@@ -702,3 +702,20 @@ Object.assign(window.DEPT, {
   };
   for (const l in L) K.forEach((k, i) => { window.I18N[l][k] = L[l][i]; });
 })();
+
+// 12/23 SOS: 거짓 신고 안내(12/16 승인분, DeepL 번역·원어민 확인 없음). 근거: 112신고처리법·소방기본법 과태료
+(function () {
+  const add = {
+    "en": "Call 112 or 119 whenever you need urgent help. False reports can lead to an administrative fine.",
+    "ko": "급할 때는 망설이지 말고 112나 119에 전화하세요. 거짓 신고는 과태료가 나올 수 있습니다.",
+    "ja": "緊急の助けが必要な場合は、112または119番に通報してください。虚偽の通報をした場合、行政罰金が科されることがあります。",
+    "zh-CN": "如需紧急帮助，请拨打112或119。虚假报警可能会被处以行政罚款。",
+    "zh-TW": "如需緊急協助，請撥打 112 或 119。虛假報案可能會被處以行政罰款。",
+    "fr": "Appelez le 112 ou le 119 dès que vous avez besoin d'une aide d'urgence. Les fausses alertes peuvent entraîner une amende administrative.",
+    "es": "Llama al 112 o al 119 siempre que necesites ayuda urgente. Las llamadas falsas pueden acarrear una multa administrativa.",
+    "pt": "Ligue para o 112 ou 119 sempre que precisar de ajuda urgente. Denúncias falsas podem resultar em multa administrativa.",
+    "de": "Rufen Sie die 112 oder 119 an, wenn Sie dringend Hilfe benötigen. Falsche Meldungen können zu einem Bußgeld führen.",
+    "ru": "Звоните по номеру 112 или 119, если вам требуется срочная помощь. Ложные вызовы могут повлечь за собой административный штраф.",
+  };
+  for (const l in add) window.I18N[l].sos_false = add[l];
+})();

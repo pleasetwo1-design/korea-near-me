@@ -822,6 +822,7 @@
           ${(g.links || []).map(([c, k]) => `<button type="button" class="btn sos-link" data-cat="${c}">${esc(t(k))}</button>`).join("")}
           ${g.items.map(step).join("")}
         </div></div>`).join("")}
+      <p class="lead">${esc(t("sos_false"))}</p>
       <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
     const box = document.getElementById("phraseList");
     box.querySelectorAll(".sos-call").forEach((b) => b.addEventListener("click", () => {
