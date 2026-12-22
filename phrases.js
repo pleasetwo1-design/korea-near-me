@@ -21,7 +21,7 @@ window.PHRASES = [
     tr: ["Can I pay with a foreign card? If not, I'll pay in cash.", "海外のカードで払えますか？だめなら現金で払います。", "可以用境外卡付款吗？不行的话我付现金。", "可以用海外卡付款嗎？不行的話我付現金。", "Puis-je payer avec une carte étrangère ? Sinon, je paierai en espèces.", "¿Puedo pagar con tarjeta extranjera? Si no, pago en efectivo.", "Posso pagar com cartão estrangeiro? Se não, pago em dinheiro.", "Kann ich mit einer ausländischen Karte zahlen? Sonst zahle ich bar.", "Можно оплатить иностранной картой? Если нет, заплачу наличными."],
   },
   {
-    // 12/22 교통카드(관광공사 불편 신고 1/4이 결제, 해외 카드는 교통 결제가 안 됨). 2026.3.17부터 서울 지하철 1~8호선 발매기에서 해외 Visa·Master로 기후동행카드·1회권 구매 가능(수수료 약 3.7%, 아시아경제)
+    // 12/22 교통카드(관광공사 불편 신고 1/4이 결제, 해외 카드는 교통 결제가 안 됨). 2026.3.17부터 서울 지하철 1~8호선 발매기에서 해외 Visa·Master로 기후동행카드·1회권 구매 가능(수수료 약 3.7%, 아시아경제 2026.3.16 https://view.asiae.co.kr/en/article/2026031609113223115). 역마다 다를 수 있다는 문장은 i18n tip_vary
     id: "transit", icon: "🚇",
     title: ["Buy or top up a transit card", "交通カードの購入・チャージ", "购买或充值交通卡", "購買或儲值交通卡", "Acheter ou recharger une carte de transport", "Comprar o recargar una tarjeta de transporte", "Comprar ou recarregar um cartão de transporte", "Fahrkarte kaufen oder aufladen", "Купить или пополнить проездную карту"],
     ko: "교통카드를 사고 싶어요.\n현금으로 충전해 주세요.",

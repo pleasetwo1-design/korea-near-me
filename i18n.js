@@ -667,3 +667,20 @@ Object.assign(window.DEPT, {
   };
   for (const l in L) if (window.I18N[l]) { const v = L[l]; Object.assign(window.I18N[l], { save: v[0], saved: v[1], saved_title: v[2], saved_note: v[3] }); }
 })();
+
+// 12/22 기획실장·법무 조건: 위치는 기기 안에서만, 실제 요금은 미터기 기준, 교통카드 기계는 역마다 다름. 문구는 DeepL 번역
+(function () {
+  const L = {
+    en: ["Your location is used only on this phone.", "The actual fare is set by the meter and can vary with the route and traffic.", "Machines and accepted cards may differ by station."],
+    ja: ["位置情報はこの端末の中でのみ使われます。", "実際の運賃はメーターで決まり、ルートや交通状況によって変わることがあります。", "機械や使えるカードは駅によって異なる場合があります。"],
+    "zh-CN": ["您的位置信息只在这部手机上使用。", "实际车费以计价器为准，会因路线和交通状况而不同。", "各站的售票机和可用的卡可能不同。"],
+    "zh-TW": ["您的位置資訊只在這支手機上使用。", "實際車資以計程錶為準，會因路線及交通狀況而不同。", "各站的售票機及可用的卡片可能不同。"],
+    fr: ["Votre position n'est utilisée que sur ce téléphone.", "Le prix réel est fixé par le taximètre et peut varier selon l'itinéraire et la circulation.", "Les machines et les cartes acceptées peuvent varier selon la station."],
+    es: ["Tu ubicación solo se usa en este teléfono.", "La tarifa real la marca el taxímetro y puede variar según el trayecto y el tráfico.", "Las máquinas y las tarjetas aceptadas pueden variar según la estación."],
+    pt: ["Sua localização é usada apenas neste celular.", "A tarifa real é definida pelo taxímetro e pode variar conforme o trajeto e o trânsito.", "As máquinas e os cartões aceitos podem variar conforme a estação."],
+    de: ["Ihr Standort wird nur auf diesem Handy verwendet.", "Der tatsächliche Fahrpreis richtet sich nach dem Taxameter und kann je nach Strecke und Verkehr abweichen.", "Automaten und akzeptierte Karten können je nach Station unterschiedlich sein."],
+    ru: ["Ваше местоположение используется только на этом телефоне.", "Фактическая стоимость определяется таксометром и может зависеть от маршрута и пробок.", "Автоматы и принимаемые карты могут отличаться на разных станциях."],
+    ko: ["위치는 이 휴대폰 안에서만 쓰입니다.", "실제 요금은 미터기 기준이며 길과 교통 상황에 따라 달라질 수 있습니다.", "기계와 쓸 수 있는 카드는 역마다 다를 수 있습니다."],
+  };
+  for (const l in L) if (window.I18N[l]) Object.assign(window.I18N[l], { loc_private: L[l][0], fare_vary: L[l][1], tip_vary: L[l][2] });
+})();

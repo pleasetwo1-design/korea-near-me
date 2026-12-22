@@ -763,7 +763,7 @@
       <div class="addr" style="font-size:26px;font-weight:800;white-space:pre-line">${esc(ph.ko)}</div>
       ${lang === "ko" ? "" : `<div class="tr" style="font-size:15px;margin-top:14px">${esc(ph.tr[i] || ph.tr[0])}</div>`}
       <div class="tr">${esc(t("help_show"))}</div>
-      ${ph.tip ? `<div class="fare"><span>💡 ${esc(lang === "ko" ? ph.tipKo : ph.tip[i] || ph.tip[0])}</span></div>` : ""}
+      ${ph.tip ? `<div class="fare"><span>💡 ${esc(lang === "ko" ? ph.tipKo : ph.tip[i] || ph.tip[0])} ${esc(t("tip_vary"))}</span></div>` : ""}
       <div class="btns"><button class="btn wide" type="button" id="driverClose">${esc(t("close"))}</button></div>`;
     document.getElementById("driver").hidden = false;
     document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; };
@@ -771,10 +771,13 @@
   function closeDetail() { document.getElementById("detail").hidden = true; }
   document.getElementById("detail").addEventListener("click", (e) => { if (e.target.id === "detail") closeDetail(); });
 
-  // 예상 택시 요금(서울 중형 미터 요금, 2023.2.1 시행표: 주간 1.6km 4,800원·131m당 100원, 22~23·02~04시 5,800·120, 23~02시 6,700·140).
+  // 예상 택시 요금(서울 중형 미터 요금, 2023.2.1 시행표 — 서울시 교통 누리집 news.seoul.go.kr/traffic/archives/1659, 12/22 재확인. 2026.3.16 서울시 자율주행 택시 보도의 4,800·5,800·6,700원과도 같음: 주간 1.6km 4,800원·131m당 100원, 22~23·02~04시 5,800·120, 23~02시 6,700·140).
   // 도로 거리는 직선의 1.3~1.7배로 어림(시간 요금·막힘 포함한 폭). 내 위치가 없거나 300m 미만·80km 넘으면 숨김.
   function taxiFare(p) {
     if (!me) return null;
+    // 기획실장 12/22: 서울 밖(출발·도착 어느 쪽이든)은 시계외 할증 등으로 달라서 숨김. 서울 대략 범위
+    const inSeoul = (la, lo) => la > 37.41 && la < 37.72 && lo > 126.76 && lo < 127.19;
+    if (!inSeoul(me[0], me[1]) || !inSeoul(p.lat, p.lon)) return null;
     const d = distM(me, [p.lat, p.lon]);
     if (d < 300 || d > 80000) return null;
     const h = Math.floor(kstNow().min / 60);
@@ -788,7 +791,7 @@
     document.getElementById("driverBox").innerHTML = `<div class="big">${esc(p.n)}</div><div class="addr">${esc(p.a)}</div>
       <div class="note">이곳으로 가 주세요. 미터기 켜 주세요.</div>
       ${lang === "ko" ? "" : `<div class="tr">${esc(t("driver_note"))}</div>`}
-      ${fare ? `<div class="fare"><b>🚕 ${esc(t("fare_est").replace("{a}", fare[0]).replace("{b}", fare[1]))}</b><span>${esc(t("fare_how"))}</span><span>${esc(t("fare_meter"))}</span></div>` : ""}
+      ${fare ? `<div class="fare"><b>🚕 ${esc(t("fare_est").replace("{a}", fare[0]).replace("{b}", fare[1]))}</b><span>${esc(t("fare_how"))} ${esc(t("fare_vary"))}</span><span>${esc(t("fare_meter"))}</span></div>` : ""}
       <div class="btns"><button class="btn wide" type="button" id="driverClose">${esc(t("close"))}</button></div>`;
     document.getElementById("driver").hidden = false;
     document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; };
@@ -841,7 +844,7 @@
   }
   function locate() {
     if (!navigator.geolocation) { locFail(); return; }
-    hint(t("locating"));
+    hint(t("locating") + " " + t("loc_private")); // 법무 12/22: 권한 물을 때 기기 안에서만 쓴다는 것을 보이게
     let done = false;
     // 어떤 앱 브라우저는 성공도 실패도 알려 주지 않아서 직접 12초 제한을 둔다
     const guard = setTimeout(() => { if (!done) { done = true; locFail(); } }, 12000);
