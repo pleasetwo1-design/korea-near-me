@@ -162,3 +162,10 @@ h1 { font-size: 17px; margin: 0; }
 #driverBox .fare { margin-top: 14px; padding: 12px 14px; border: 1px solid var(--line, #e3e6ea); border-radius: 12px; text-align: left; display: grid; gap: 6px; font-size: 14px; }
 #driverBox .fare b { font-size: 16px; }
 #driverBox .fare span { color: var(--sub); }
+/* 12/22 저장한 곳 */
+.saved-btn { margin: 0 16px 8px; padding: 7px 12px; border: 1px solid var(--line); border-radius: 999px; background: #fff; color: var(--ink); font-size: 13px; font-weight: 700; cursor: pointer; }
+.saved-btn[hidden] { display: none; }
+.saved-list { list-style: none; margin: 0 0 8px; padding: 0; }
+.saved-list li { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.saved-list .li-main { flex: 1; min-width: 0; }
+.saved-list .li-sub { color: var(--sub); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

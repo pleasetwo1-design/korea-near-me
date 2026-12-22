@@ -650,3 +650,20 @@ Object.assign(window.DEPT, {
   };
   for (const l in L) if (window.I18N[l]) { window.I18N[l].fare_est = L[l][0]; window.I18N[l].fare_how = L[l][1]; window.I18N[l].fare_meter = L[l][2]; }
 })();
+
+// 12/22 저장한 곳(이 휴대폰에만 저장). 문구는 DeepL 번역
+(function () {
+  const L = {
+    en: ["Save", "Saved", "Saved places", "Saved only on this phone. Tap a place to open it."],
+    ja: ["保存", "保存済み", "保存した場所", "このスマホにだけ保存されます。場所をタップすると開きます。"],
+    "zh-CN": ["收藏", "已收藏", "收藏的地点", "仅保存在这部手机上。点击地点即可打开。"],
+    "zh-TW": ["儲存", "已儲存", "已儲存的地點", "只儲存在這支手機裡。點選地點即可開啟。"],
+    fr: ["Enregistrer", "Enregistré", "Lieux enregistrés", "Enregistrés uniquement sur ce téléphone. Touchez un lieu pour l'ouvrir."],
+    es: ["Guardar", "Guardado", "Lugares guardados", "Se guardan solo en este teléfono. Toca un lugar para abrirlo."],
+    pt: ["Salvar", "Salvo", "Locais salvos", "Salvos apenas neste celular. Toque em um local para abri-lo."],
+    de: ["Merken", "Gemerkt", "Gemerkte Orte", "Nur auf diesem Handy gespeichert. Tippen Sie auf einen Ort, um ihn zu öffnen."],
+    ru: ["Сохранить", "Сохранено", "Сохранённые места", "Хранятся только на этом телефоне. Нажмите на место, чтобы открыть его."],
+    ko: ["저장", "저장됨", "저장한 곳", "이 휴대폰에만 저장됩니다. 장소를 누르면 열립니다."],
+  };
+  for (const l in L) if (window.I18N[l]) { const v = L[l]; Object.assign(window.I18N[l], { save: v[0], saved: v[1], saved_title: v[2], saved_note: v[3] }); }
+})();

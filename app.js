@@ -511,6 +511,7 @@
 
   // ---------- 목록 ----------
   function renderList(items, total, subset) {
+    updateSavedBtn();
     const c = catById(cat);
     document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
     document.getElementById("nearbyCount").textContent = total ? t("in_view").replace("{n}", total.toLocaleString()) : "";
@@ -560,6 +561,46 @@
       more.querySelector("button").onclick = () => { listN += PAGE; renderList(shown.slice(0, listN), shown.length); };
       ul.appendChild(more);
     }
+  }
+
+  // ---------- 저장한 곳(12/22) ----------
+  // 이 휴대폰(localStorage)에만 저장. 최대 50곳. 서버로 보내지 않음
+  const SAVE_KEY = "knm-saved";
+  function savedList() { try { const v = JSON.parse(store.get(SAVE_KEY) || "[]"); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  const savedId = (p) => p.cat.id + ":" + p.lat.toFixed(5) + "," + p.lon.toFixed(5);
+  function isSaved(p) { const id = savedId(p); return savedList().some((v) => v.id === id); }
+  function toggleSaved(p) {
+    const id = savedId(p);
+    let l = savedList();
+    if (l.some((v) => v.id === id)) l = l.filter((v) => v.id !== id);
+    else l.unshift({ id, c: p.cat.id, lat: p.lat, lon: p.lon, n: p.n, r: p.r, a: p.a, p: p.p, x: p.x || {} });
+    store.set(SAVE_KEY, JSON.stringify(l.slice(0, 50)));
+    updateSavedBtn();
+  }
+  function updateSavedBtn() {
+    const b = document.getElementById("savedBtn");
+    if (!b) return;
+    const n = savedList().length;
+    b.hidden = !n;
+    b.textContent = "★ " + t("saved_title") + " " + n;
+  }
+  function openSaved() {
+    const l = savedList().map((v) => ({ cat: catById(v.c), lat: v.lat, lon: v.lon, n: v.n, r: v.r, a: v.a, p: v.p, x: v.x || {}, d: me ? distM(me, [v.lat, v.lon]) : null })).filter((v) => v.cat);
+    document.getElementById("phraseList").innerHTML = `<h2>★ ${esc(t("saved_title"))}</h2>
+      <p class="lead">${esc(t("saved_note"))}</p>
+      <ul class="saved-list">${l.map((p, k) => `<li data-k="${k}"><span class="num" style="background:${p.cat.hex}">${p.cat.icon}</span>
+        <div class="li-main"><div class="li-name">${esc(title(p))}</div><div class="li-sub">${esc([typeLabel(p), p.a].filter(Boolean).join(" · "))}</div></div>
+        <span class="li-dist">${p.d != null ? fmtDist(p.d) : ""}</span></li>`).join("")}</ul>
+      <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
+    const box = document.getElementById("phraseList");
+    box.querySelectorAll(".saved-list li").forEach((li) => li.addEventListener("click", () => {
+      const p = l[+li.dataset.k];
+      document.getElementById("phrases").hidden = true;
+      map.panTo([p.lon, p.lat]);
+      openDetail(p);
+    }));
+    document.getElementById("phrases").hidden = false;
+    document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
   }
 
   // ---------- 상세 ----------
@@ -615,6 +656,7 @@
         <a class="btn" href="${kakao}" target="_blank" rel="noopener">🧭 Kakao Map</a>
         <a class="btn" href="${naver}" target="_blank" rel="noopener">🧭 Naver Map</a>
         <button class="btn" type="button" id="btnCopy">📋 ${esc(t("copy_ko"))}</button>
+        <button class="btn" type="button" id="btnSave">${isSaved(p) ? "★ " + esc(t("saved")) : "☆ " + esc(t("save"))}</button>
         <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
         ${p.cat.id === "stay" && agoda && x.t !== "homestay" ? `<a class="btn primary" href="${agoda}" target="_blank" rel="noopener sponsored">🏨 ${esc(t("book_agoda"))}</a>` : ""}
         ${p.cat.id === "stay" ? `<a class="btn" href="${roomSearch}" target="_blank" rel="noopener">🔎 ${esc(t("check_rooms"))}</a>` : ""}
@@ -629,6 +671,7 @@
     document.getElementById("detail").hidden = false;
     document.getElementById("btnClose").onclick = closeDetail;
     document.getElementById("btnDriver").onclick = () => openDriver(p);
+    document.getElementById("btnSave").onclick = (ev) => { toggleSaved(p); ev.currentTarget.textContent = isSaved(p) ? "★ " + t("saved") : "☆ " + t("save"); };
     const rc = document.getElementById("btnRoomCard"); // 12/20 사장님: 말이 안 통하는 숙소 직원에게 보여줄 카드
     if (rc) rc.onclick = () => showPhrase("room");
     document.getElementById("btnCopy").onclick = (ev) => copyText(p.n + "\n" + p.a, ev.currentTarget);
@@ -702,6 +745,7 @@
     document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
   }
   document.getElementById("sosBtn").addEventListener("click", openSos);
+  document.getElementById("savedBtn").addEventListener("click", openSaved);
   document.getElementById("gnoteOk").addEventListener("click", () => {
     store.set("knm-gnote", "1");
     document.getElementById("gnote").hidden = true;
@@ -719,6 +763,7 @@
       <div class="addr" style="font-size:26px;font-weight:800;white-space:pre-line">${esc(ph.ko)}</div>
       ${lang === "ko" ? "" : `<div class="tr" style="font-size:15px;margin-top:14px">${esc(ph.tr[i] || ph.tr[0])}</div>`}
       <div class="tr">${esc(t("help_show"))}</div>
+      ${ph.tip ? `<div class="fare"><span>💡 ${esc(lang === "ko" ? ph.tipKo : ph.tip[i] || ph.tip[0])}</span></div>` : ""}
       <div class="btns"><button class="btn wide" type="button" id="driverClose">${esc(t("close"))}</button></div>`;
     document.getElementById("driver").hidden = false;
     document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; };

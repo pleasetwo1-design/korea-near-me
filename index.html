@@ -52,6 +52,7 @@
 
 <section class="sheet" id="sheet">
   <div class="sheet-head"><strong id="nearbyTitle"></strong><span id="nearbyCount"></span></div>
+  <button id="savedBtn" class="saved-btn" type="button" hidden></button>
   <div class="search"><input id="q" type="search" enterkeyhint="search" autocomplete="off" spellcheck="false"><button id="qClear" type="button" aria-label="Clear" hidden>✕</button></div>
   <div id="stayBox" class="stay-box" hidden></div>
   <ul id="list"></ul>
@@ -75,7 +76,7 @@
 
 <script src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js"></script>
 <script src="i18n.js?v=20261222"></script>
-<script src="phrases.js?v=20261217c"></script>
+<script src="phrases.js?v=20261222"></script>
 <script src="app.js?v=20261222"></script>
 <script src="exit-guard.js?v=20261222c"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
