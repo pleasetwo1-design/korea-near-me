@@ -27,7 +27,7 @@ LANG_TAGS = ["en", "ja", "zh", "zh-Hans", "zh-Hant", "fr", "es", "pt", "de", "ru
 
 
 # 대사관 자료 고치기(12/23 사장님 승인): 외교 공관이 아닌 단체와 직원 집은 빼고, 나라 칸이 빈 공관은 이름으로 채운다
-EMB_SKIP = re.compile(r"삼민주의|관사$")
+EMB_SKIP = re.compile(r"삼민주의|관사$|관저$")
 EMB_COUNTRY = [("피지", "FJ"), ("시에라리온", "SL"), ("카자흐스탄", "KZ"), ("모로코", "MA"), ("주한수단", "SD"), ("중국대사관", "CN")]
 
 
