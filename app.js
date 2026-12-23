@@ -184,7 +184,8 @@
   function renderText() {
     document.documentElement.lang = lang;
     document.getElementById("tagline").textContent = t("tagline");
-    document.getElementById("q").placeholder = t("search_ph");
+    document.getElementById("q").placeholder = t("search_short");
+    document.getElementById("q").setAttribute("aria-label", t("search_ph"));
     document.getElementById("locate").textContent = "◎ " + t("near_me");
     document.getElementById("helpBtn").textContent = "💬 " + t("help_btn");
     document.getElementById("sosBtn").textContent = "🚨 SOS";
@@ -817,13 +818,13 @@
       <div class="row">${esc(p.a)}</div>
       ${extra}
       <div class="btns">
-        ${showCall ? `<a class="btn primary" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}</a>` : ""}
-        <a class="btn${showCall ? "" : " primary"}" href="${google}" target="_blank" rel="noopener">🧭 Google Maps</a>
-        <a class="btn" href="${kakao}" target="_blank" rel="noopener">🧭 Kakao Map</a>
-        <a class="btn" href="${naver}" target="_blank" rel="noopener">🧭 Naver Map</a>
+        ${showCall ? `<a class="btn primary wide" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}</a>` : ""}
+        <a class="btn two" href="${naver}" target="_blank" rel="noopener"><span>🔎 Naver Map</span><small>${esc(t("find_addr"))}</small></a>
+        <a class="btn two" href="${kakao}" target="_blank" rel="noopener"><span>🧭 Kakao Map</span><small>${esc(t("directions"))}</small></a>
+        <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
         <button class="btn" type="button" id="btnCopy">📋 ${esc(t("copy_ko"))}</button>
         <button class="btn" type="button" id="btnSave">${isSaved(p) ? "★ " + esc(t("saved")) : "☆ " + esc(t("save"))}</button>
-        <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
+        <a class="btn" href="${google}" target="_blank" rel="noopener">🧭 Google Maps</a>
         ${p.cat.id === "stay" && agoda && x.t !== "homestay" ? `<a class="btn primary" href="${agoda}" target="_blank" rel="noopener sponsored">🏨 ${esc(t("book_agoda"))}</a>` : ""}
         ${p.cat.id === "stay" ? `<a class="btn" href="${roomSearch}" target="_blank" rel="noopener">🔎 ${esc(t("check_rooms"))}</a>` : ""}
         ${p.cat.id === "stay" && lang !== "ko" ? `<button class="btn" type="button" id="btnRoomCard">🛏️ ${esc(((PHRASES.find((x) => x.id === "room") || {}).title || [])[pIdx()] || "Room for tonight?")}</button>
@@ -895,7 +896,7 @@
 
   // ---------- 긴급(범죄·사고) ----------
   function openSos() {
-    // 큰 버튼 3개. 누르면 그 아래로 전화 버튼과 상황별 안내가 펼쳐짐
+    // 전화 버튼 3개가 처음부터 보이고(누르면 전화 앱이 열림), '할 일'은 따로 펼친다(12/23 사장님)
     const groups = [
       { n: "112", cls: "", label: "sos_112", icon: "👮", items: ["theft", "assault", "passport"] },
       { n: "119", cls: "amb", label: "sos_119", icon: "🚑", items: ["sick"], links: [["medical", "sos_med"], ["pharmacy", "sos_pharm"]] },
@@ -903,23 +904,24 @@
     ];
     const step = (k) => `<details class="sos-step"><summary>${esc(t("sos_" + k))}</summary><p>${esc(t("sos_" + k + "_do"))}</p></details>`;
     document.getElementById("phraseList").innerHTML = `<h2>🚨 ${esc(t("sos_title"))}</h2>
-      <p class="lead">${esc(t("sos_note"))}</p>
       ${groups.map((g) => `<div class="sos-group">
-        <button type="button" class="btn sos-call ${g.cls}" data-g="${g.n}">${g.icon} ${g.n} <small>${esc(t(g.label))}</small><span class="chev">▾</span></button>
+        <a class="btn sos-dial ${g.cls}" href="tel:${g.n}"><span>${g.icon} ${esc(t("sos_call").replace("{n}", g.n))}</span><small>${esc(t(g.label))}</small></a>
+        <button type="button" class="btn sos-more" data-g="${g.n}" aria-expanded="false">${g.n} · ${esc(t("sos_do"))}<span class="chev">▾</span></button>
         <div class="sos-body" hidden>
-          <a class="btn sos-dial ${g.cls}" href="tel:${g.n}">📞 ${esc(t("sos_call").replace("{n}", g.n))}</a>
           ${(g.links || []).map(([c, k]) => `<button type="button" class="btn sos-link" data-cat="${c}">${esc(t(k))}</button>`).join("")}
           ${g.items.map(step).join("")}
         </div></div>`).join("")}
+      <p class="lead">${esc(t("sos_note"))}</p>
       <p class="lead">${esc(t("sos_false"))}</p>
       <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
     const box = document.getElementById("phraseList");
-    box.querySelectorAll(".sos-call").forEach((b) => b.addEventListener("click", () => {
-      const body = b.nextElementSibling, open = body.hidden;
-      box.querySelectorAll(".sos-body").forEach((x) => { x.hidden = true; });
-      box.querySelectorAll(".sos-call").forEach((x) => x.classList.remove("open"));
-      body.hidden = !open;
-      b.classList.toggle("open", open);
+    box.querySelectorAll(".sos-more").forEach((b) => b.addEventListener("click", () => {
+      const open = b.nextElementSibling.hidden;
+      box.querySelectorAll(".sos-more").forEach((x) => {
+        const on = x === b && open;
+        x.nextElementSibling.hidden = !on;
+        x.setAttribute("aria-expanded", String(on));
+      });
     }));
     box.querySelectorAll(".sos-link").forEach((b) => b.addEventListener("click", () => {
       document.getElementById("phrases").hidden = true;

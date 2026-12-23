@@ -472,6 +472,20 @@ def main():
             before = len(places[k])
             places[k] = [it for it in places[k] if not bad_stay(it)]
             log(f"  {k} 여관·여인숙 제외 {before - len(places[k])}곳")
+    # 12/23 사장님 승인: 두 번 신고된 같은 숙소는 하나로(목록은 data/stay_merged.tsv)
+    try:
+        import merge_stay
+        kinds = [k for k in LAYERS["stay"] if places.get(k)]
+        for k in kinds:
+            for it in places[k]:
+                it["_k"] = k
+        left, merged = merge_stay.merge([it for k in kinds for it in places[k]])
+        for k in kinds:
+            places[k] = [it for it in left if it["_k"] == k]
+        merge_stay.write_log(merged)
+        log(f"  겹친 숙소 합침 {len(merged)}줄")
+    except Exception as e:  # noqa: BLE001
+        log(f"  겹친 숙소 합치기 실패(그대로 둠): {e}")
     write_layers(places)
     # 12/21: 병원·약국 진료시간 붙이기(데이터 팀 국립중앙의료원 파일, 없으면 건너뜀)
     try:
