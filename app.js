@@ -80,14 +80,75 @@
   const tileCache = {};
 
   // ---------- 지도 (OpenFreeMap 벡터 지도: 지명을 고른 언어로 표시) ----------
-  const map = new maplibregl.Map({
-    container: "map", style: "https://tiles.openfreemap.org/styles/liberty",
-    center: [SEOUL[1], SEOUL[0]], zoom: 14, maxZoom: 18.5, attributionControl: false,
-  });
-  // 출처는 왼쪽 아래 작은 ⓘ 버튼으로 접어 둔다(내 위치 버튼과 겹치지 않게). 문구는 지도 스타일이 주는 그대로.
-  map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
-  map.once("load", () => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } });
-  map.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+  // 지도는 없어도 되는 부분으로 다룬다(12/23 사장님): 지도 프로그램이나 지도 그림을 못 받아도 SOS·목록·검색은 그대로 된다.
+  // mapState: wait(기다리는 중) → ok(지도 준비됨) / fail(못 받음, 늦게라도 오면 ok)
+  const MAP_JS = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js";
+  const MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+  let mapState = "wait";
+  // 지도 프로그램이 오기 전이나 못 왔을 때 대신 쓰는 것: 가운데 위치만 기억한다
+  function blankMap(lat, lng) {
+    const go = (o) => { [lng, lat] = Array.isArray(o) ? o : o.center; };
+    return {
+      blank: true, getCenter: () => ({ lat, lng }), getZoom: () => 14, panTo: go, jumpTo: go, easeTo: go,
+      getBounds: () => ({ getSouth: () => lat - 0.015, getNorth: () => lat + 0.015, getWest: () => lng - 0.02, getEast: () => lng + 0.02 }),
+      getSource: () => undefined, getLayer: () => undefined, isStyleLoaded: () => false,
+    };
+  }
+  let map = blankMap(SEOUL[0], SEOUL[1]);
+  function startMap() {
+    if (!map.blank) return;
+    let m;
+    try {
+      const c = map.getCenter();
+      m = new maplibregl.Map({
+        container: "map", style: MAP_STYLE,
+        center: [c.lng, c.lat], zoom: 14, maxZoom: 18.5, attributionControl: false,
+      });
+    } catch (e) { mapFail(); return; } // 지도를 못 그리는 기기(WebGL 없음)
+    map = m;
+    // 출처는 왼쪽 아래 작은 ⓘ 버튼으로 접어 둔다(내 위치 버튼과 겹치지 않게). 문구는 지도 스타일이 주는 그대로.
+    m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+    m.once("load", () => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } });
+    m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
+    m.on("load", applyMapLang);
+    m.on("moveend", () => { if (query) return; clearTimeout(moveTimer); moveTimer = setTimeout(refresh, 150); });
+    m.on("error", (e) => { if (mapState !== "ok") mapFail(); else console.warn(e && e.error); });
+    m.on("style.load", () => {
+      mapState = "ok";
+      clearTimeout(waitTimer); clearTimeout(noteTimer);
+      drawMapNote(false);
+      setupLayers();
+      drawWalkRings();
+      refresh();
+    });
+    showMe();
+  }
+  // 지도를 기다리지 않고 목록부터 보여 준다. 지도가 늦게라도 오면 style.load에서 되돌아온다
+  function listOnly() { if (mapState === "wait") { mapState = "fail"; refresh(); } }
+  function mapFail() { clearTimeout(noteTimer); listOnly(); drawMapNote(true); }
+  let moveTimer = 0, waitTimer = 0, noteTimer = 0, mapNote = false;
+  function waitMap() {
+    clearTimeout(waitTimer); clearTimeout(noteTimer);
+    waitTimer = setTimeout(listOnly, 4000);
+    noteTimer = setTimeout(mapFail, 10000);
+  }
+  function retryMap() {
+    drawMapNote(false);
+    waitMap();
+    if (!map.blank) { map.setStyle(MAP_STYLE); return; }
+    if (window.maplibregl) { startMap(); return; }
+    const s = document.createElement("script");
+    s.src = MAP_JS; s.onload = startMap; s.onerror = mapFail;
+    document.head.appendChild(s);
+  }
+  function drawMapNote(on) {
+    mapNote = on;
+    const b = document.getElementById("mapNote");
+    b.hidden = !on;
+    if (!on) return;
+    b.innerHTML = `<p>${esc(t("map_fail"))}</p>${me ? "" : `<p class="sub">${esc(t("map_seoul"))}</p>`}<button class="btn" type="button">${esc(t("map_retry"))}</button>`;
+    b.querySelector("button").onclick = retryMap;
+  }
   let meMarker = null;
   const OSM_LANG = { "zh-CN": ["zh-Hans", "zh"], "zh-TW": ["zh-Hant", "zh"] };
   function labelExpr() {
@@ -104,7 +165,6 @@
       }
     }
   }
-  map.on("load", applyMapLang);
   // 위경도 범위 헬퍼
   function viewBox(pad) {
     const b = map.getBounds();
@@ -135,6 +195,7 @@
     document.getElementById("source").textContent = t("source");
     if (meta) document.getElementById("updated").textContent = " · " + t("updated") + " " + meta.updated;
     document.getElementById("lang").innerHTML = LANGS.map(([c, n]) => `<option value="${c}"${c === lang ? " selected" : ""}>${n}</option>`).join("");
+    if (mapNote) drawMapNote(true);
     renderCats();
   }
 
@@ -208,6 +269,23 @@
     const lists = await Promise.all(keys.map((k) => loadTile(layer, k)));
     return [].concat(...lists);
   }
+  // 지도가 없을 때 목록용: 화면 범위가 없으므로 가까운 구역부터 PAGE곳이 모일 때까지 읽음(약 50km 안)
+  async function rowsNear(layer) {
+    const L_ = meta && meta.layers[layer];
+    if (!L_) return [];
+    const o = origin(), size = meta.tile, ci = Math.floor(o[0] / size), cj = Math.floor(o[1] / size);
+    const keys = L_.tiles.map((k) => { const [i, j] = k.split("_"); return [k, Math.max(Math.abs(i - ci), Math.abs(j - cj))]; })
+      .filter((k) => k[1] <= 25).sort((a, b) => a[1] - b[1]);
+    // '지금 문 연 곳만'이나 민박 단추로 걸러질 곳은 빼고 센다. 구역은 200개까지만
+    const use = (r) => !(openOnly && hasHours() && openState(r[6] || {}).o !== true) && !(cat === "stay" && layer === "stay" && ((r[6] || {}).t === "homestay") !== stayHome);
+    let rows = [];
+    for (let i = 0; i < Math.min(keys.length, 200) && rows.filter(use).length < PAGE;) {
+      const ring = keys[i][1], part = [];
+      while (i < keys.length && (keys[i][1] === ring || part.length < 9)) part.push(keys[i++][0]);
+      rows = rows.concat(...await Promise.all(part.map((k) => loadTile(layer, k))));
+    }
+    return rows;
+  }
   const gridCache = {};
   function loadGrid(layer) {
     if (!gridCache[layer]) {
@@ -247,6 +325,7 @@
   const fmtDist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km");
   // 거리 기준: 내 위치가 화면에 있으면 내 위치, 아니면 지도 가운데
   const origin = () => {
+    if (mapState !== "ok" && me) return me;
     if (me && inBox(viewBox(0), me[0], me[1])) return me;
     const c = map.getCenter();
     return [c.lat, c.lng];
@@ -256,6 +335,7 @@
   const EMPTY = { type: "FeatureCollection", features: [] };
   let shown = [];        // 지금 화면에 있는 장소 (목록과 같은 순서)
   let listN = PAGE;
+  function setSrc(id, data) { const s = map.getSource(id); if (s) s.setData(data); }
   function setupLayers() {
     if (map.getSource("places")) return;
     map.addSource("places", { type: "geojson", data: EMPTY, cluster: true, clusterRadius: 44, clusterMaxZoom: 17 });
@@ -357,7 +437,7 @@
     shown.forEach((p, i) => { p.i = i; });
     listN = PAGE;
     hint("");
-    map.getSource("grid").setData(EMPTY);
+    setSrc("grid", EMPTY);
     gridMode = false;
     drawPlaces();
     select(null);
@@ -371,14 +451,15 @@
     const c = catById(cat);
     // 자료 목록이 오기 전에 누르면 "근처에 없습니다"라고 하지 않고 비워 둔다. 자료가 오면 다시 불린다
     if (!meta && cat !== "events") { document.getElementById("list").innerHTML = ""; return; }
-    if (!map.getSource("places") && !map.isStyleLoaded()) { setTimeout(refresh, 300); return; }
-    setupLayers();
+    if (mapState === "wait") return; // 지도가 준비되거나 못 받은 것이 정해지면 다시 불린다(최대 4초)
     paintColor(c.hex);
     let layer = cat;
     if (cat === "stay" && stayHome && meta.layers.homestay) layer = "homestay";
     if (query) return searchRefresh(my, c, layer);
     let rows;
-    if (cat === "events") {
+    if (mapState !== "ok") {
+      rows = cat === "events" ? await loadEvents() : await rowsNear(layer);
+    } else if (cat === "events") {
       rows = (await loadEvents()).filter((r) => inBox(viewBox(0.02), r[0], r[1]));
     } else {
       rows = await rowsInView(layer);
@@ -391,8 +472,8 @@
       const b = viewBox(0.05);
       const feats = g.filter((r) => inBox(b, r[0], r[1])).map((r) => ({ type: "Feature", geometry: { type: "Point", coordinates: [r[1], r[0]] },
         properties: { count: r[2], label: r[2] >= 1000 ? Math.round(r[2] / 100) / 10 + "k" : String(r[2]) } }));
-      map.getSource("places").setData(EMPTY);
-      map.getSource("grid").setData({ type: "FeatureCollection", features: feats });
+      setSrc("places", EMPTY);
+      setSrc("grid", { type: "FeatureCollection", features: feats });
       // 목록은 지도 가운데 근처 구역만 읽어 가까운 순으로 보여 줌
       const near = await rowsAround(layer, 5);
       if (my !== seq) return;
@@ -413,14 +494,14 @@
     const o = origin(), box = viewBox(0);
     const all = [];
     for (const r of rows) {
-      if (!inBox(box, r[0], r[1])) continue;
+      if (mapState === "ok" && !inBox(box, r[0], r[1])) continue;
       all.push(place(c, r, o));
     }
     all.sort((a, b) => a.d - b.d);
     shown = onlyOpen(all);
     shown.forEach((p, i) => { p.i = i; });
     listN = PAGE;
-    map.getSource("grid").setData(EMPTY);
+    setSrc("grid", EMPTY);
     gridMode = false;
     drawPlaces();
     select(null);
@@ -462,7 +543,7 @@
     return list.filter((p) => p.st.o !== null && !p.shut);
   }
   function drawPlaces() {
-    map.getSource("places").setData({ type: "FeatureCollection", features: shown.map((p) => ({
+    setSrc("places", { type: "FeatureCollection", features: shown.map((p) => ({
       type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i, s: p.shut ? 1 : 0 } })) });
   }
   function showUnknown() {
@@ -538,7 +619,7 @@
     updateSavedBtn();
     const c = catById(cat);
     document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
-    document.getElementById("nearbyCount").textContent = total ? t("in_view").replace("{n}", total.toLocaleString()) : "";
+    document.getElementById("nearbyCount").textContent = total && mapState === "ok" ? t("in_view").replace("{n}", total.toLocaleString()) : "";
     const ul = document.getElementById("list");
     const box = document.getElementById("stayBox");
     if (cat === "stay") {
@@ -842,8 +923,12 @@
     }));
     box.querySelectorAll(".sos-link").forEach((b) => b.addEventListener("click", () => {
       document.getElementById("phrases").hidden = true;
+      // 앞서 찾던 이름이 남아 있으면 병원·약국이 걸러져 비어 보이므로 지운다
+      document.getElementById("q").value = "";
+      document.getElementById("qClear").hidden = true;
+      query = "";
       const chip = document.querySelector(`.chip[data-cat="${b.dataset.cat}"]`);
-      if (chip) chip.click();
+      if (chip && b.dataset.cat !== cat) chip.click(); else refresh();
     }));
     document.getElementById("phrases").hidden = false;
     document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
@@ -926,7 +1011,7 @@
   }
   function drawWalkRings() {
     if (!me) return;
-    if (!map.getSource("walk") && !map.isStyleLoaded()) { setTimeout(drawWalkRings, 400); return; }
+    if (mapState !== "ok") return; // 지도가 준비되면 style.load에서 다시 불린다
     const rings = WALK.map(([m, r]) => ({ type: "Feature", properties: { m }, geometry: { type: "LineString", coordinates: circle(me[0], me[1], r) } }));
     const labels = WALK.map(([m, r]) => ({ type: "Feature", properties: { label: "🚶 " + t("walk_min").replace("{n}", m) },
       geometry: { type: "Point", coordinates: [me[1], me[0] + r / 111320] } }));
@@ -952,6 +1037,13 @@
     hint(t("loc_denied") + " " + t("loc_howto"));
     setTimeout(() => hint(""), 12000);
   }
+  function showMe() {
+    if (!me || map.blank) return;
+    if (meMarker) meMarker.remove();
+    const dot = document.createElement("div");
+    dot.className = "me-dot";
+    meMarker = new maplibregl.Marker({ element: dot }).setLngLat([me[1], me[0]]).addTo(map);
+  }
   function locate() {
     if (!navigator.geolocation) { locFail(); return; }
     hint(t("locating") + " " + t("loc_private")); // 법무 12/22: 권한 물을 때 기기 안에서만 쓴다는 것을 보이게
@@ -962,13 +1054,11 @@
       if (done && me) return;
       done = true; clearTimeout(guard);
       me = [pos.coords.latitude, pos.coords.longitude];
-      if (meMarker) meMarker.remove();
-      const dot = document.createElement("div");
-      dot.className = "me-dot";
-      meMarker = new maplibregl.Marker({ element: dot }).setLngLat([me[1], me[0]]).addTo(map);
+      showMe();
       map.jumpTo({ center: [me[1], me[0]], zoom: 14 });
       drawWalkRings();
       hint("");
+      if (mapState !== "ok") { drawMapNote(mapNote); refresh(); } // 지도가 없으면 moveend가 없으므로 직접 부름
     };
     navigator.geolocation.getCurrentPosition(ok, (err) => {
       // 정확도 높음으로 실패하면 한 번 더 (와이파이·기지국 위치)
@@ -983,8 +1073,6 @@
   document.getElementById("locate").addEventListener("click", locate);
 
   // ---------- 시작 ----------
-  let timer = null;
-  map.on("moveend", () => { if (query) return; clearTimeout(timer); timer = setTimeout(refresh, 150); });
   // 검색창: 입력이 0.25초 멈추면 거름. 지우면 지도 안 전체로
   (function () {
     const box = document.getElementById("q"), clr = document.getElementById("qClear");
@@ -1037,6 +1125,9 @@
     }
   })();
   renderText();
+  waitMap();
+  window.knmMapLib = (ok) => (ok ? startMap() : mapFail()); // index.html의 지도 프로그램 줄이 부름
+  if (window.maplibregl) startMap(); else if (window.knmMapErr) mapFail();
   fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json()).then((m) => {
     meta = m;
     renderText();

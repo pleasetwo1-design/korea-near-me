@@ -192,3 +192,16 @@ h1 { font-size: 17px; margin: 0; }
 .soon-tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: #fff1d6; color: #8a4b00; font-size: 12px; font-weight: 700; vertical-align: 1px; }
 .er-tag { display: block; width: fit-content; max-width: 100%; margin-bottom: 3px; padding: 1px 8px; border-radius: 10px; white-space: normal; background: #fde8e8; color: #a61b1b; font-size: 12px; font-weight: 700; vertical-align: 1px; }
 .hours-note { color: var(--sub); font-size: 13px; }
+
+/* 지도를 못 불러왔을 때(12/23) */
+.map-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 450; width: min(86%, 340px); box-sizing: border-box; padding: 14px 16px; border-radius: 14px; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.16); text-align: center; font-size: 14px; line-height: 1.45; word-break: keep-all; }
+.map-note[hidden] { display: none; }
+.map-note p { margin: 0 0 8px; font-weight: 600; }
+@media (max-width: 899px) { .map-note { top: 8px; transform: translateX(-50%); padding: 10px 14px; font-size: 13px; line-height: 1.4; } .map-note p { margin-bottom: 6px; } }
+.map-note .sub { font-weight: 400; font-size: 13px; color: #5b6675; }
+/* 지도 모양 파일이 늦거나 못 와도 화면이 흐트러지지 않게 꼭 필요한 것만 */
+#map { overflow: hidden; }
+.maplibregl-canvas, .maplibregl-marker { position: absolute; left: 0; top: 0; }
+.maplibregl-ctrl-top-left, .maplibregl-ctrl-bottom-left { position: absolute; left: 10px; z-index: 2; }
+.maplibregl-ctrl-top-left { top: 10px; }
+.maplibregl-ctrl-bottom-left { bottom: 0; }

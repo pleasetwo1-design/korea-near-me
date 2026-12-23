@@ -719,3 +719,20 @@ Object.assign(window.DEPT, {
   };
   for (const l in add) window.I18N[l].sos_false = add[l];
 })();
+
+// 12/23 지도를 못 불러왔을 때 안내. 영어를 DeepL로 번역(한국어는 직접 씀)
+(function () {
+  const L = {
+    en: ["The map couldn't be loaded. SOS, search and the list of places still work.", "Try again", "Showing places near central Seoul because your location is unknown."],
+    ko: ["지도만 불러오지 못했습니다. SOS, 검색, 장소 목록은 쓸 수 있습니다.", "다시 시도", "지금 위치를 몰라 서울 시청 근처를 보여 드립니다."],
+    ja: ["地図を読み込めませんでした。SOS、検索、および場所の一覧は引き続き利用可能です。", "もう一度試す", "現在地が不明なため、ソウル中心部周辺の場所を表示しています。"],
+    "zh-CN": ["无法加载地图。SOS、搜索和地点列表功能仍可正常使用。", "重试", "由于无法确定您的位置，因此显示首尔市中心附近的地点。"],
+    "zh-TW": ["無法載入地圖。SOS、搜尋功能以及地點清單仍可正常使用。", "再試一次", "由於無法確定您的位置，因此顯示首爾市中心附近的地點。"],
+    es: ["No se ha podido cargar el mapa. Las funciones SOS, búsqueda y la lista de lugares siguen funcionando.", "Inténtalo de nuevo", "Se muestran lugares cercanos al centro de Seúl, ya que se desconoce tu ubicación."],
+    fr: ["La carte n'a pas pu être chargée. Les fonctions SOS, recherche et liste des lieux fonctionnent toujours.", "Réessayer", "Affichage des lieux situés près du centre de Séoul, car votre position n'est pas connue."],
+    de: ["Die Karte konnte nicht geladen werden. SOS, die Suche und die Liste der Orte funktionieren weiterhin.", "Erneut versuchen", "Es werden Orte in der Nähe des Zentrums von Seoul angezeigt, da Ihr Standort unbekannt ist."],
+    pt: ["Não foi possível carregar o mapa. As funções SOS, busca e a lista de locais continuam funcionando.", "Tente novamente", "Exibindo locais próximos ao centro de Seul, pois sua localização é desconhecida."],
+    ru: ["Карту не удалось загрузить. Функции SOS, поиска и список мест по-прежнему работают.", "Попробуйте ещё раз", "Показываются места вблизи центра Сеула, так как ваше местоположение неизвестно."],
+  };
+  for (const l in L) if (window.I18N[l]) { window.I18N[l].map_fail = L[l][0]; window.I18N[l].map_retry = L[l][1]; window.I18N[l].map_seoul = L[l][2]; }
+})();
