@@ -890,13 +890,18 @@
     const r100 = (v) => Math.round(v / 100) * 100;
     return [r100(f(d * 1.3)), r100(f(d * 1.7))].map((v) => v.toLocaleString("en-US"));
   }
+  // 가까워서 아래위 금액이 같으면 숫자를 하나만 보인다
+  function fareText([a, b]) {
+    const s = t("fare_est");
+    return a === b ? s.replace(/\{a\}.\{b\}/, a) : s.replace("{a}", a).replace("{b}", b);
+  }
   function openDriver(p) {
     let fare = null;
     try { fare = taxiFare(p); } catch (e) { /* 요금을 못 내도 한국어 주소 카드는 뜨게 */ }
     document.getElementById("driverBox").innerHTML = `<div class="big">${esc(p.n)}</div><div class="addr">${esc(p.a)}</div>
       <div class="note">이곳으로 가 주세요. 미터기 켜 주세요.</div>
       ${lang === "ko" ? "" : `<div class="tr">${esc(t("driver_note"))}</div>`}
-      ${fare ? `<div class="fare"><b>🚕 ${esc(t("fare_est").replace("{a}", fare[0]).replace("{b}", fare[1]))}</b><span>${esc(t("fare_how"))} ${esc(t("fare_vary"))}</span><span>${esc(t("fare_meter"))}</span></div>` : ""}
+      ${fare ? `<div class="fare"><b>🚕 ${esc(fareText(fare))}</b><span>${esc(t("fare_how"))} ${esc(t("fare_vary"))}</span><span>${esc(t("fare_meter"))}</span></div>` : ""}
       <div class="btns"><button class="btn wide" type="button" id="driverClose">${esc(t("close"))}</button></div>`;
     document.getElementById("driver").hidden = false;
     document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; };
