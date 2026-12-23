@@ -3,6 +3,7 @@
 실패하면 기존 데이터를 그대로 둔다."""
 import json
 import os
+import re
 import shutil
 import sys
 import time
@@ -23,6 +24,18 @@ LAYERS = {
     "embassy": ['nwr["amenity"="embassy"](area.k);', 'nwr["office"="diplomatic"](area.k);'],
 }
 LANG_TAGS = ["en", "ja", "zh", "zh-Hans", "zh-Hant", "fr", "es", "pt", "de", "ru"]
+
+
+# 대사관 자료 고치기(12/23 사장님 승인): 외교 공관이 아닌 단체와 직원 집은 빼고, 나라 칸이 빈 공관은 이름으로 채운다
+EMB_SKIP = re.compile(r"삼민주의|관사$")
+EMB_COUNTRY = [("피지", "FJ"), ("시에라리온", "SL"), ("카자흐스탄", "KZ"), ("모로코", "MA"), ("주한수단", "SD"), ("중국대사관", "CN")]
+
+
+def embassy_country(name, code):
+    """나라 코드. 빼야 할 곳이면 None."""
+    if EMB_SKIP.search(name.strip()):
+        return None
+    return code or next((c for k, c in EMB_COUNTRY if k in name), "")
 
 
 def log(m):
@@ -75,6 +88,10 @@ def build(layer, parts):
         lon = e.get("lon") or (e.get("center") or {}).get("lon")
         if not name or lat is None or not (33 <= lat <= 38.7 and 124.5 <= lon <= 132):
             continue
+        if layer == "embassy":
+            country = embassy_country(name, tg.get("country"))
+            if country is None:
+                continue
         key = (name, round(lat, 3), round(lon, 3))
         if key in seen:
             continue
@@ -83,8 +100,8 @@ def build(layer, parts):
         nm = {l: tg["name:" + l] for l in LANG_TAGS if tg.get("name:" + l)}
         if nm:
             x["nm"] = nm
-        if layer == "embassy" and tg.get("country"):
-            x["c"] = tg["country"]
+        if layer == "embassy" and country:
+            x["c"] = country
         addr = tg.get("addr:full") or " ".join(v for v in (tg.get("addr:city"), tg.get("addr:district"), tg.get("addr:street"), tg.get("addr:housenumber")) if v)
         en = nm.get("en") or tg.get("name:en") or tg.get("brand:en") or tg.get("operator:en") or ("ATM" if name == "ATM" else roman(name))
         tiles[tile_key(lat, lon)].append([round(lat, 5), round(lon, 5), name, en, addr,
@@ -110,6 +127,40 @@ def build(layer, parts):
     return True
 
 
+def clean_embassy():
+    """이미 만들어진 대사관 타일에 위 규칙만 적용(인터넷 없이): python build_osm.py --clean-embassy"""
+    d = os.path.join(DATA, "embassy")
+    tiles, n = [], 0
+    for fn in sorted(os.listdir(d)):
+        if fn == "grid.json":
+            continue
+        path = os.path.join(d, fn)
+        rows = []
+        for r in json.load(open(path, encoding="utf-8")):
+            c = embassy_country(r[2], r[6].get("c"))
+            if c is None:
+                log("  뺌: " + r[2])
+                continue
+            if c and not r[6].get("c"):
+                r[6]["c"] = c
+                log(f"  나라 채움: {r[2]} {c}")
+            rows.append(r)
+        if not rows:
+            os.remove(path)
+            continue
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(rows, f, ensure_ascii=False, separators=(",", ":"))
+        tiles.append(fn[:-5])
+        n += len(rows)
+    mp = os.path.join(DATA, "meta.json")
+    meta = json.load(open(mp, encoding="utf-8"))
+    meta["layers"]["embassy"] = {"count": n, "tiles": sorted(tiles)}
+    with open(mp, "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, separators=(",", ":"))
+    make_grid.write_grid("embassy")
+    log(f"  대사관 {n}곳")
+
+
 def main(only=None):
     for layer, parts in LAYERS.items():
         if only and layer not in only:
@@ -119,4 +170,7 @@ def main(only=None):
 
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--clean-embassy"]:
+        clean_embassy()
+        sys.exit()
     main(sys.argv[1:] or None)  # 예: python build_osm.py atm  → ATM만 새로 받기

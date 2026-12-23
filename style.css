@@ -100,10 +100,6 @@ h1 { font-size: 17px; margin: 0; }
 
 /* 12/16 긴급 버튼·목록 강조 */
 .sos-btn { min-height: 40px; padding: 6px 10px; border-radius: 10px; border: 0; background: #d92d20; color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; white-space: nowrap; }
-.sos-call { display: flex; align-items: center; gap: 8px; justify-content: flex-start; width: 100%; margin: 8px 0; background: #d92d20; color: #fff; font-size: 20px; font-weight: 800; text-decoration: none; border: 0; }
-.sos-call small { font-size: 14px; font-weight: 600; opacity: .95; }
-.sos-call.amb { background: #ea580c; }
-.sos-call.info { background: #2563eb; }
 .sos-step { border: 1px solid #e5e7eb; border-radius: 10px; margin: 8px 0; padding: 10px 12px; }
 .sos-step summary { font-weight: 700; cursor: pointer; min-height: 28px; }
 .sos-step p { margin: 8px 0 0; line-height: 1.5; font-size: 14px; }
@@ -120,11 +116,8 @@ h1 { font-size: 17px; margin: 0; }
 
 /* 12/16 SOS 펼침 */
 .sos-group { margin: 8px 0; }
-.sos-call { cursor: pointer; }
-.sos-call .chev { margin-left: auto; font-size: 16px; transition: transform .15s; }
-.sos-call.open .chev { transform: rotate(180deg); }
 .sos-body { padding: 4px 2px 6px; }
-.sos-dial { display: flex; justify-content: center; width: 100%; margin: 6px 0; background: #d92d20; color: #fff; font-size: 18px; font-weight: 800; text-decoration: none; border: 0; }
+.sos-dial { display: flex; flex-direction: column; gap: 2px; justify-content: center; width: 100%; min-height: 60px; margin: 0 0 6px; text-align: center; background: #d92d20; color: #fff; font-size: 18px; font-weight: 800; text-decoration: none; border: 0; }
 .sos-dial.amb { background: #ea580c; } .sos-dial.info { background: #2563eb; }
 .sos-link { width: 100%; margin: 6px 0; }
 
@@ -206,3 +199,20 @@ h1 { font-size: 17px; margin: 0; }
 .maplibregl-ctrl-top-left, .maplibregl-ctrl-bottom-left { position: absolute; left: 10px; z-index: 2; }
 .maplibregl-ctrl-top-left { top: 10px; }
 .maplibregl-ctrl-bottom-left { bottom: 0; }
+
+/* 12/23: SOS 전화 단추는 늘 보이고 '할 일'만 펼침, 상세의 지도 단추는 두 줄 */
+.sos-group { margin: 0 0 14px; }
+.sos-group:first-of-type { margin-top: 12px; }
+.sos-dial small { font-size: 14px; font-weight: 600; }
+.sos-more { width: 100%; justify-content: space-between; text-align: left; }
+.sos-more .chev { font-size: 16px; transition: transform .15s; }
+.sos-more[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.btn.two { flex-direction: column; gap: 1px; padding: 8px 10px; text-align: center; line-height: 1.3; }
+.btn.two small { font-size: 12px; font-weight: 500; color: var(--sub); }
+/* 검색 칸 안내 글이 '지금 문 연 곳만' 단추 옆에서도 안 잘리게 */
+.find .search input:placeholder-shown { padding-right: 8px; }
+.search input::placeholder { font-size: 14px; }
+.find .search input { padding-left: 36px; background-position: 12px 50%; }
+.open-btn { padding: 6px 11px; }
+@media (max-width: 389px) { .open-btn { font-size: 13px; padding: 6px 9px; } .search input::placeholder { font-size: 13px; } }
+@media (max-width: 340px) { .find:has(.open-btn:not([hidden])) { flex-wrap: wrap; } .find:has(.open-btn:not([hidden])) .search { flex-basis: 100%; } .open-btn { max-width: 100%; min-height: 40px; } }
