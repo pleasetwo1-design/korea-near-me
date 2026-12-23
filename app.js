@@ -884,14 +884,15 @@
     if (!inSeoul(me[0], me[1]) || !inSeoul(p.lat, p.lon)) return null;
     const d = distM(me, [p.lat, p.lon]);
     if (d < 300 || d > 80000) return null;
-    const h = Math.floor(kstNow().min / 60);
+    const h = new Date(Date.now() + 9 * 3600e3).getUTCHours(); // 한국 시각
     const [base, unit] = h === 23 || h < 2 ? [6700, 140] : (h === 22 || (h >= 2 && h < 4)) ? [5800, 120] : [4800, 100];
     const f = (m) => base + Math.ceil(Math.max(0, m - 1600) / 131) * unit;
     const r100 = (v) => Math.round(v / 100) * 100;
     return [r100(f(d * 1.3)), r100(f(d * 1.7))].map((v) => v.toLocaleString("en-US"));
   }
   function openDriver(p) {
-    const fare = taxiFare(p);
+    let fare = null;
+    try { fare = taxiFare(p); } catch (e) { /* 요금을 못 내도 한국어 주소 카드는 뜨게 */ }
     document.getElementById("driverBox").innerHTML = `<div class="big">${esc(p.n)}</div><div class="addr">${esc(p.a)}</div>
       <div class="note">이곳으로 가 주세요. 미터기 켜 주세요.</div>
       ${lang === "ko" ? "" : `<div class="tr">${esc(t("driver_note"))}</div>`}
