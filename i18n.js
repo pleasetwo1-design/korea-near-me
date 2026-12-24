@@ -769,3 +769,20 @@ Object.assign(window.DEPT, {
   };
   for (const l in L) if (window.I18N[l]) { window.I18N[l].to_list = L[l][0]; window.I18N[l].to_map = L[l][1]; window.I18N[l].to_list_long = L[l][2]; window.I18N[l].to_map_long = L[l][3]; }
 })();
+// 12/24 화장실 상태 단추: 질문, 깨끗, 잠김, 최근 7일, 안내, 고맙습니다, 취소
+(function () {
+  const K = ["tl_q", "tl_clean", "tl_locked", "tl_week", "tl_note", "tl_thanks", "tl_undo"];
+  const L = {
+    en: ["How was this toilet?", "It was clean", "It was locked", "Last 7 days", "Reports from visitors. We have not verified them.", "Thank you", "Undo"],
+    ja: ["このトイレはどうでしたか？", "きれいだった", "鍵がかかっていた", "過去7日間", "訪問者からの報告です。当方ではその真偽を確認しておりません。", "ありがとうございます", "元に戻す"],
+    "zh-CN": ["这个厕所怎么样？", "厕所很干净", "厕所门锁着", "过去7天", "访客提供的报告。我们尚未核实这些报告。", "谢谢", "撤销"],
+    "zh-TW": ["這間廁所怎麼樣？", "廁所很乾淨", "廁所門被鎖上了", "過去 7 天", "訪客提供的報告。我們尚未核實這些報告。", "謝謝", "撤銷"],
+    es: ["¿Qué tal estaba este baño?", "Estaba limpio", "Estaba cerrado con llave", "Últimos 7 días", "Testimonios de visitantes. No los hemos verificado.", "Gracias", "Deshacer"],
+    fr: ["Comment étaient ces toilettes ?", "C'était propre", "C'était fermé à clé", "7 derniers jours", "Témoignages de visiteurs. Nous ne les avons pas vérifiés.", "Merci", "Annuler"],
+    de: ["Wie war diese Toilette?", "Es war sauber", "Es war verschlossen", "Letzte 7 Tage", "Berichte von Besuchern. Wir haben diese nicht überprüft.", "Vielen Dank", "Rückgängig"],
+    pt: ["O que você achou desse banheiro?", "Estava limpo", "Estava trancado", "Últimos 7 dias", "Relatos de visitantes. Não os verificamos.", "Obrigado", "Desfazer"],
+    ru: ["Как вам этот туалет?", "Там было чисто", "Дверь была заперта", "Последние 7 дней", "Отзывы посетителей. Мы их не проверяли.", "Спасибо", "Отменить"],
+    ko: ["이 화장실 어땠나요?", "깨끗했어요", "잠겨 있었어요", "최근 7일", "방문객이 누른 것으로, 저희가 확인한 것은 아닙니다.", "고맙습니다", "취소"],
+  };
+  for (const l in L) if (window.I18N[l]) K.forEach((k, i) => { window.I18N[l][k] = L[l][i]; });
+})();
