@@ -216,3 +216,17 @@ h1 { font-size: 17px; margin: 0; }
 .open-btn { padding: 6px 11px; }
 @media (max-width: 389px) { .open-btn { font-size: 13px; padding: 6px 9px; } .search input::placeholder { font-size: 13px; } }
 @media (max-width: 340px) { .find:has(.open-btn:not([hidden])) { flex-wrap: wrap; } .find:has(.open-btn:not([hidden])) .search { flex-basis: 100%; } .open-btn { max-width: 100%; min-height: 40px; } }
+/* 목록을 위로 올려 크게 보기(12/24). 지도는 크기를 붙잡아 두고 목록이 그 위로 겹친다 */
+.sheet-head { position: sticky; top: 0; z-index: 5; align-items: center; gap: 8px; padding: 14px 16px 6px; background: #fff; }
+.sheet-head strong { min-width: 0; }
+.sheet-head span { margin-left: auto; text-align: right; }
+.list-toggle { flex: none; min-height: 40px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; background: var(--bg); color: var(--ink); font-size: 13px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+@media (max-width: 899px) {
+  .sheet-head { cursor: pointer; touch-action: none; }
+  .sheet-head::before { content: ""; position: absolute; left: 50%; top: 6px; width: 40px; height: 4px; margin-left: -20px; border-radius: 2px; background: #c3cbd6; }
+  .lifting .mapwrap { flex: 0 0 var(--map-h); min-height: 0; }
+  .lifting .sheet { flex: 1 1 0; position: relative; z-index: 600; margin-top: calc(-1 * var(--lift)); box-shadow: 0 -2px 12px rgba(0,0,0,.12); overscroll-behavior: contain; }
+  .settling .sheet { transition: margin-top .24s ease-out; }
+}
+@media (min-width: 900px) { .list-toggle { display: none; } }
+@media (prefers-reduced-motion: reduce) { .settling .sheet { transition: none; } }
