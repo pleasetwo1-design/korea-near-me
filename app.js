@@ -809,6 +809,7 @@
     const box = document.getElementById("toiletBox"), id = toiletId(p);
     let seen, same = 0;
     try { seen = await toiletRecent(); } catch (e) { return; } // 서버에 닿지 않으면 숫자도 단추도 내지 않음
+    if ((seen.get(id) || {}).off) return; // 요청을 받아 뺀 곳은 단추도 횟수도 내지 않음
     if (seen.has(id)) { // 이름과 위치가 똑같이 적힌 화장실이 여럿이면 횟수가 합쳐지므로 그렇다고 적음
       const size = meta.tile;
       same = (await loadTile("toilet", Math.floor(p.lat / size) + "_" + Math.floor(p.lon / size))).filter((r) => r[0] === p.lat && r[1] === p.lon && r[2] === p.n).length;
