@@ -807,15 +807,19 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) toiletSend(); });
   async function drawToilet(p) {
     const box = document.getElementById("toiletBox"), id = toiletId(p);
-    let seen;
+    let seen, same = 0;
     try { seen = await toiletRecent(); } catch (e) { return; } // 서버에 닿지 않으면 숫자도 단추도 내지 않음
+    if (seen.has(id)) { // 이름과 위치가 똑같이 적힌 화장실이 여럿이면 횟수가 합쳐지므로 그렇다고 적음
+      const size = meta.tile;
+      same = (await loadTile("toilet", Math.floor(p.lat / size) + "_" + Math.floor(p.lon / size))).filter((r) => r[0] === p.lat && r[1] === p.lon && r[2] === p.n).length;
+    }
     if (!box.isConnected) return;
     const n = seen.get(id), near = me && distM(me, [p.lat, p.lon]) <= TOILET_NEAR;
     const label = { clean: "✨ " + t("tl_clean"), locked: "🔒 " + t("tl_locked") };
     const draw = () => {
       const v = toiletMine().ids[id], undo = toiletWait && toiletWait.id === id;
       const count = n ? [n.clean ? label.clean + " " + n.clean : "", n.locked ? label.locked + " " + n.locked : ""].filter(Boolean) : [];
-      let html = count.length ? `<div class="tl-sum"><b>${esc(t("tl_week"))}</b>${count.map((c) => `<span>${esc(c)}</span>`).join("")}</div><div class="tl-note">${esc(t("tl_note"))}</div>` : "";
+      let html = count.length ? `<div class="tl-sum"><b>${esc(t("tl_week"))}</b>${count.map((c) => `<span>${esc(c)}</span>`).join("")}</div>${same > 1 ? `<div class="tl-note">${esc(t("tl_same"))}</div>` : ""}<div class="tl-note">${esc(t("tl_note"))}</div>` : "";
       if (v) html += `<div class="tl-thanks" role="status">✅ ${esc(t("tl_thanks"))} · ${esc(label[v] || "")}${undo ? `<button class="btn" type="button" data-undo>${esc(t("tl_undo"))}</button>` : ""}</div>`;
       else if (near) html += `<div class="tl-q">${esc(t("tl_q"))}</div><div class="tl-btns">${["clean", "locked"].map((k) => `<button class="btn" type="button" data-v="${k}">${esc(label[k])}</button>`).join("")}</div>`;
       box.innerHTML = html;
