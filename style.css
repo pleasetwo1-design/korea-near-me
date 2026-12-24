@@ -230,3 +230,13 @@ h1 { font-size: 17px; margin: 0; }
 }
 @media (min-width: 900px) { .list-toggle { display: none; } }
 @media (prefers-reduced-motion: reduce) { .settling .sheet { transition: none; } }
+/* 화장실 상태 단추(12/24) */
+.toilet-box { margin: 12px 0; padding: 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--bg); font-size: 14px; }
+.tl-sum { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.tl-sum b { flex-basis: 100%; }
+.tl-note { margin-top: 2px; font-size: 12.5px; color: var(--sub); }
+.tl-q { font-weight: 600; }
+.tl-note + .tl-q, .tl-note + .tl-thanks { margin-top: 10px; }
+.tl-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.tl-thanks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.tl-thanks .btn { margin-left: auto; }

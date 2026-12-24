@@ -214,13 +214,14 @@
 
   // 버튼별 누른 횟수만 센다(12/20 사장님 승인). 날짜·버튼 이름·횟수만 저장, 사람·기기·위치는 보내지 않음
   function tap(k) {
-    try {
-      fetch("https://klelhueyneigfkmankcn.supabase.co/rest/v1/rpc/knm_tap", {
-        method: "POST", keepalive: true, credentials: "omit",
-        headers: { "Content-Type": "application/json", apikey: "sb_publishable_hhkxVSZ6nx06vwa-WFswoQ_6QlCIQ5w" },
-        body: JSON.stringify({ k }),
-      }).catch(() => {});
-    } catch (e) { /* 무시 */ }
+    try { rpc("knm_tap", { k }).catch(() => {}); } catch (e) { /* 무시 */ }
+  }
+  function rpc(name, body) {
+    return fetch("https://klelhueyneigfkmankcn.supabase.co/rest/v1/rpc/" + name, {
+      method: "POST", keepalive: true, credentials: "omit",
+      headers: { "Content-Type": "application/json", apikey: "sb_publishable_hhkxVSZ6nx06vwa-WFswoQ_6QlCIQ5w" },
+      body: JSON.stringify(body),
+    });
   }
 
   document.getElementById("cats").addEventListener("click", (e) => {
@@ -767,6 +768,78 @@
   // 지도 자료의 번호가 자릿수부터 틀린 대사관: 각 대사관 공식 누리집 번호(2026-12-23 확인). 지도 자료가 고쳐지면 그쪽을 쓴다.
   // seoul.thaiembassy.org · norway.no · mzv.gov.cz/seoul · seul.consulado.gov.co
   const EMB_TEL = { TH: "02-790-2955", NO: "02-727-7100", CZ: "02-725-6765", CO: "02-720-1361" };
+
+  // ---------- 화장실 상태 단추(사장님 12/24) ----------
+  // '깨끗했어요 / 잠겨 있었어요'의 화장실별 하루 횟수만 센다. 사람·기기·내 위치는 보내지 않음.
+  // 단추는 내 위치가 300m 안일 때만(거리는 휴대폰 안에서만 잼), 한 화장실에 하루 한 번.
+  // 같은 주소에 화장실이 여럿이라 위치만으로는 구분되지 않아 이름을 줄인 값을 붙인다.
+  const TOILET_NEAR = 300, TOILET_WAIT = 5000, TOILET_KEY = "knm-toilet-tap";
+  let toiletSeen = null, toiletAt = 0, toiletWait = null;
+  function toiletId(p) {
+    let h = 0x811c9dc5;
+    for (const b of new TextEncoder().encode(p.n)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
+    return p.lat.toFixed(5) + "," + p.lon.toFixed(5) + "#" + h.toString(16).padStart(8, "0");
+  }
+  const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
+  // 오늘 누른 것만 남긴다
+  function toiletMine() {
+    try { const v = JSON.parse(store.get(TOILET_KEY) || "{}"); return v && v.day === kstDay() && v.ids && typeof v.ids === "object" ? v : { day: kstDay(), ids: {} }; } catch (e) { return { day: kstDay(), ids: {} }; }
+  }
+  // 어느 화장실을 보는지 알리지 않으려고 전국 것을 한 번에 받는다(10분 동안 다시 씀)
+  async function toiletRecent() {
+    if (toiletSeen && Date.now() - toiletAt < 6e5) return toiletSeen;
+    const r = await rpc("knm_toilet_recent", {});
+    if (!r.ok) throw new Error(r.status);
+    toiletSeen = new Map((await r.json()).map((v) => [v.p, v]));
+    toiletAt = Date.now();
+    return toiletSeen;
+  }
+  // 5초 안에는 취소할 수 있고, 그 뒤나 화면을 떠날 때 보낸다
+  function toiletSend() {
+    if (!toiletWait) return;
+    const w = toiletWait;
+    toiletWait = null;
+    clearTimeout(w.timer);
+    rpc("knm_toilet_tap", { p: w.id, v: w.v }).catch(() => {});
+    if (w.done) w.done();
+  }
+  window.addEventListener("pagehide", toiletSend);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) toiletSend(); });
+  async function drawToilet(p) {
+    const box = document.getElementById("toiletBox"), id = toiletId(p);
+    let seen;
+    try { seen = await toiletRecent(); } catch (e) { return; } // 서버에 닿지 않으면 숫자도 단추도 내지 않음
+    if (!box.isConnected) return;
+    const n = seen.get(id), near = me && distM(me, [p.lat, p.lon]) <= TOILET_NEAR;
+    const label = { clean: "✨ " + t("tl_clean"), locked: "🔒 " + t("tl_locked") };
+    const draw = () => {
+      const v = toiletMine().ids[id], undo = toiletWait && toiletWait.id === id;
+      const count = n ? [n.clean ? label.clean + " " + n.clean : "", n.locked ? label.locked + " " + n.locked : ""].filter(Boolean) : [];
+      let html = count.length ? `<div class="tl-sum"><b>${esc(t("tl_week"))}</b>${count.map((c) => `<span>${esc(c)}</span>`).join("")}</div><div class="tl-note">${esc(t("tl_note"))}</div>` : "";
+      if (v) html += `<div class="tl-thanks" role="status">✅ ${esc(t("tl_thanks"))} · ${esc(label[v] || "")}${undo ? `<button class="btn" type="button" data-undo>${esc(t("tl_undo"))}</button>` : ""}</div>`;
+      else if (near) html += `<div class="tl-q">${esc(t("tl_q"))}</div><div class="tl-btns">${["clean", "locked"].map((k) => `<button class="btn" type="button" data-v="${k}">${esc(label[k])}</button>`).join("")}</div>`;
+      box.innerHTML = html;
+      box.hidden = !html;
+    };
+    box.onclick = (e) => {
+      const b = e.target.closest("button");
+      if (!b) return;
+      const mine = toiletMine();
+      if (b.dataset.v && !mine.ids[id]) {
+        toiletSend(); // 다른 화장실에서 기다리던 것이 있으면 먼저 보냄
+        mine.ids[id] = b.dataset.v;
+        toiletWait = { id, v: b.dataset.v, timer: setTimeout(toiletSend, TOILET_WAIT), done: () => { if (box.isConnected) draw(); } };
+      } else if ("undo" in b.dataset && toiletWait && toiletWait.id === id) {
+        clearTimeout(toiletWait.timer);
+        toiletWait = null;
+        delete mine.ids[id];
+      }
+      store.set(TOILET_KEY, JSON.stringify(mine));
+      draw();
+    };
+    draw();
+  }
+
   function openDetail(p) {
     const x = p.x || {};
     const tel = OSM_CATS.includes(p.cat.id) ? cleanTel(p.p) || (p.cat.id === "embassy" && p.p && EMB_TEL[x.c]) || "" : p.p;
@@ -819,6 +892,7 @@
       ${title(p) !== p.n ? `<div class="ko">${esc(p.n)}</div>` : ""}
       <div class="row">${esc(p.a)}</div>
       ${extra}
+      ${p.cat.id === "toilet" ? `<div id="toiletBox" class="toilet-box" hidden></div>` : ""}
       <div class="btns">
         ${showCall ? `<a class="btn primary wide" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}</a>` : ""}
         <a class="btn two" href="${naver}" target="_blank" rel="noopener"><span>🔎 Naver Map</span><small>${esc(t("find_addr"))}</small></a>
@@ -838,6 +912,7 @@
         <button class="btn wide" type="button" id="btnClose">${esc(t("close"))}</button>
       </div>`;
     document.getElementById("detail").hidden = false;
+    if (p.cat.id === "toilet") drawToilet(p);
     document.getElementById("btnClose").onclick = closeDetail;
     document.getElementById("btnDriver").onclick = () => openDriver(p);
     document.getElementById("btnSave").onclick = (ev) => { toggleSaved(p); ev.currentTarget.textContent = isSaved(p) ? "★ " + t("saved") : "☆ " + t("save"); };
