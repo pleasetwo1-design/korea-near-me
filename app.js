@@ -197,6 +197,7 @@
     if (meta) document.getElementById("updated").textContent = " · " + t("updated") + " " + meta.updated;
     document.getElementById("lang").innerHTML = LANGS.map(([c, n]) => `<option value="${c}"${c === lang ? " selected" : ""}>${n}</option>`).join("");
     if (mapNote) drawMapNote(true);
+    drawListToggle();
     renderCats();
   }
 
@@ -229,6 +230,7 @@
     tap("cat:" + cat);
     store.set("knm-cat", cat);
     renderCats();
+    document.getElementById("sheet").scrollTop = 0;
     b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
     refresh();
   });
@@ -1074,12 +1076,97 @@
   }
   document.getElementById("locate").addEventListener("click", locate);
 
+  // ---------- 목록을 위로 올려 크게 보기(사장님 12/24) ----------
+  // 목록을 위로 밀거나 머리줄을 누르면 지도를 덮고, 아래로 밀거나 다시 누르면 지도가 나온다.
+  // 지도 크기는 그대로 두고 목록만 위로 겹친다(지도가 작아지면 '화면 안의 곳'이 바뀌어 목록이 달라짐).
+  // PC 두 칸 화면(900px 이상)에는 없다.
+  let listUp = false;
+  const sheet = document.getElementById("sheet"), mapBox = document.querySelector(".mapwrap"), wide = window.matchMedia("(min-width: 900px)");
+  let mapH = 0, settleTimer = 0;
+  function drawListToggle() {
+    const b = document.getElementById("listToggle");
+    b.textContent = listUp ? "▼ " + t("to_map") : "▲ " + t("to_list");
+    b.setAttribute("aria-label", t(listUp ? "to_map_long" : "to_list_long"));
+    b.setAttribute("aria-expanded", String(listUp));
+  }
+  function setLift(px) { document.body.style.setProperty("--lift", px + "px"); }
+  // 지도 높이를 재서 붙잡아 둔다. 이미 겹쳐 있으면 잠깐 풀고 다시 잰다(화면을 돌렸을 때)
+  function holdMap() {
+    document.body.classList.remove("lifting", "settling");
+    mapH = mapBox.getBoundingClientRect().height;
+    document.body.style.setProperty("--map-h", mapH + "px");
+    document.body.classList.add("lifting");
+  }
+  function setListUp(up) {
+    if (up && wide.matches) return;
+    if (!document.body.classList.contains("lifting")) {
+      if (!up) return;
+      setLift(0); holdMap();
+      void sheet.offsetHeight; // 0에서 시작해 움직이게
+    }
+    listUp = up;
+    mapBox.inert = up; // 가려진 지도 단추로 초점이 가지 않게
+    drawListToggle();
+    document.body.classList.add("settling");
+    setLift(up ? mapH : 0);
+    clearTimeout(settleTimer);
+    settleTimer = setTimeout(() => {
+      document.body.classList.remove("settling");
+      if (!listUp) document.body.classList.remove("lifting");
+    }, 260);
+  }
+  document.getElementById("sheetHead").addEventListener("click", () => setListUp(!listUp));
+  (function () {
+    let y0 = 0, x0 = 0, lift0 = 0, lift = 0, mode = "", inHead = false, lastY = 0, lastT = 0, v = 0;
+    sheet.addEventListener("touchstart", (e) => {
+      mode = wide.matches || e.touches.length > 1 || (e.target.closest("input") && e.target === document.activeElement) ? "no" : "";
+      y0 = lastY = e.touches[0].clientY; x0 = e.touches[0].clientX; lastT = e.timeStamp; v = 0;
+      inHead = !!e.target.closest("#sheetHead");
+    }, { passive: true });
+    sheet.addEventListener("touchmove", (e) => {
+      if (mode === "no") return;
+      const y = e.touches[0].clientY, dy = y - y0, dx = e.touches[0].clientX - x0;
+      if (!mode) {
+        if (!dx && !dy) return;
+        // 지도가 보일 때 위로 밀면 목록이 올라오고, 목록이 덮었을 때는 맨 위에서 아래로 밀어야 내려간다. 나머지는 보통 스크롤
+        const mine = Math.abs(dy) > Math.abs(dx) && (inHead || (listUp ? dy > 0 && sheet.scrollTop <= 0 : dy < 0));
+        if (!mine || !e.cancelable) { mode = "no"; return; }
+        mode = "drag";
+        clearTimeout(settleTimer);
+        if (!document.body.classList.contains("lifting")) { setLift(0); holdMap(); }
+        document.body.classList.remove("settling");
+        lift0 = lift = listUp ? mapH : 0;
+      }
+      e.preventDefault();
+      lift = Math.max(0, Math.min(mapH, lift0 - dy));
+      setLift(lift);
+      if (e.timeStamp > lastT) v = (lastY - y) / (e.timeStamp - lastT);
+      lastY = y; lastT = e.timeStamp;
+    }, { passive: false });
+    const end = (e) => {
+      if (mode !== "drag") return;
+      mode = "";
+      if (e.type === "touchcancel") { setListUp(listUp); return; }
+      if (e.timeStamp - lastT > 100) v = 0; // 멈췄다가 뗀 것
+      const flick = Math.abs(v) > 0.3;
+      setListUp(flick ? v > 0 : listUp ? lift > mapH * 0.75 : lift > mapH * 0.25);
+    };
+    sheet.addEventListener("touchend", end);
+    sheet.addEventListener("touchcancel", end);
+    window.addEventListener("resize", () => {
+      if (!document.body.classList.contains("lifting") || mode === "drag") return;
+      if (wide.matches) { setListUp(false); return; }
+      holdMap();
+      setLift(listUp ? mapH : 0);
+    });
+  })();
+
   // ---------- 시작 ----------
   // 검색창: 입력이 0.25초 멈추면 거름. 지우면 지도 안 전체로
   (function () {
     const box = document.getElementById("q"), clr = document.getElementById("qClear");
     let qt = null;
-    const run = () => { query = box.value.trim().length >= 2 ? box.value.trim() : ""; clr.hidden = !box.value; refresh(); };
+    const run = () => { query = box.value.trim().length >= 2 ? box.value.trim() : ""; clr.hidden = !box.value; sheet.scrollTop = 0; refresh(); };
     box.addEventListener("input", () => { clearTimeout(qt); qt = setTimeout(run, 250); });
     box.addEventListener("keydown", (e) => { if (e.key === "Enter") { clearTimeout(qt); run(); box.blur(); } });
     clr.addEventListener("click", () => { box.value = ""; run(); });
@@ -1093,7 +1180,11 @@
       return false;
     };
     window.ggExitMsg = () => t("exit_again");
-    window.gtBack = () => { if (!box.value) return false; box.value = ""; box.blur(); run(); return true; };
+    window.gtBack = () => {
+      if (box.value) { box.value = ""; box.blur(); run(); return true; }
+      if (listUp) { setListUp(false); return true; } // 목록이 지도를 덮고 있으면 먼저 내린다
+      return false;
+    };
     // PC 뒤로(12/22 개발전략 기준): 휴대폰은 exit-guard.js(v4.1.3)가 위 두 훅으로 처리하므로 PC에서만 켠다.
     // 창(상세·부탁·택시 카드)이 열리거나 검색을 시작할 때 기록 1개를 쌓고, 뒤로를 누르면 위에서부터 하나만 닫는다.
     // 닫기 버튼으로 이미 닫힌 창의 기록은 뒤로 때 건너뛴다(한 번 더 뒤로).
@@ -1103,7 +1194,7 @@
       // 12/23: 기록 수를 '열려 있는 것의 수'에 맞춘다. 창이 잇달아 닫히고 열릴 때 history.back()이 뒤늦게 실행돼
       // 새 창의 기록이 지워지고, 다음 뒤로가기에서 앱 밖으로 나가던 오류를 막는다(저장한 곳 → 상세 → 뒤로)
       const depth = () => (history.state && history.state.knmOv) || 0; // 지금 서 있는 기록의 깊이
-      const want = () => ["driver", "phrases", "detail"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (box.value ? 1 : 0);
+      const want = () => ["driver", "phrases", "detail"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (box.value ? 1 : 0) + (listUp ? 1 : 0);
       let busy = 0, last = 0, tm = 0; // busy: 우리가 부른 이동이 끝나기를 기다리는 중
       const sync = () => {
         if (busy) return;
@@ -1118,6 +1209,7 @@
       ["detail", "phrases", "driver"].forEach((id) => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ["hidden"] }); });
       box.addEventListener("input", later);
       clr.addEventListener("click", later);
+      mo.observe(document.getElementById("listToggle"), { attributes: true, attributeFilter: ["aria-expanded"] });
       window.addEventListener("popstate", () => {
         if (busy) { clearTimeout(busy); busy = 0; last = depth(); later(); return; }
         if (depth() < last && !window.ggCloseTop()) window.gtBack(); // 사용자가 뒤로를 누름: 위에서부터 하나만 닫음
