@@ -860,6 +860,7 @@
     } else if (p.cat.id === "toilet") {
       if (x.o) extra += row(t("open_hours"), esc(x.o) + tag);
       if (x.rd) extra += row(t("record_date"), esc(x.rd));
+      if (x.q) extra += `<div class="warn">⚠️ ${esc(t("loc_unsure"))}</div>`; // 자료의 위치와 주소가 크게 다른 곳(scripts/fix_toilets.py)
       const tags = [x.h ? t("accessible") : "", x.b ? t("diaper") : ""].filter(Boolean);
       if (tags.length) extra += `<div class="tags">${tags.map((s) => `<span>${esc(s)}</span>`).join("")}</div>`;
     } else if (p.cat.id === "medical" && x.d && x.d.length) {
@@ -884,11 +885,12 @@
     const needTr = lang !== "ko" && (p.cat.id === "events" || p.cat.id === "food");
     const trText = [p.n, x.ds || x.m || "", x.fee || ""].filter(Boolean).join("\n");
     const showCall = tel && p.cat.id !== "wifi" && p.cat.id !== "toilet";
-    const google = `https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lon}`;
-    const kakao = `https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lon}`;
     // 네이버는 작은 업소 이름은 못 찾는 경우가 많아, 도로명 주소(층·호수·괄호 뺀 것)로 검색
     const roadAddr = (p.a || "").split(",")[0].replace(/\(.*$/, "").replace(/\s+/g, " ").replace(/\s+\d+층.*$/, "").trim();
     const naver = `https://map.naver.com/p/search/${encodeURIComponent(roadAddr || p.n)}`;
+    const byAddr = p.cat.id === "toilet" && x.q && roadAddr; // 위치가 의심되면 좌표 대신 주소로 연다
+    const google = `https://www.google.com/maps/dir/?api=1&destination=${byAddr ? encodeURIComponent(roadAddr) : `${p.lat},${p.lon}`}`;
+    const kakao = byAddr ? `https://map.kakao.com/link/search/${encodeURIComponent(roadAddr)}` : `https://map.kakao.com/link/to/${encodeURIComponent(p.n)},${p.lat},${p.lon}`;
     const agoda = AFF.agodaCj ? AFF.agodaCj + encodeURIComponent(`https://www.agoda.com/search?textToSearch=${encodeURIComponent(p.n)}`) : "";
     const roomSearch = `https://www.google.com/search?q=${encodeURIComponent((p.r && p.r !== p.n ? p.r + " " : "") + p.n + " " + roadAddr)}`;
     document.getElementById("detailCard").innerHTML = `
@@ -901,7 +903,7 @@
       <div class="btns">
         ${showCall ? `<a class="btn primary wide" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}</a>` : ""}
         <a class="btn two" href="${naver}" target="_blank" rel="noopener"><span>🔎 Naver Map</span><small>${esc(t("find_addr"))}</small></a>
-        <a class="btn two" href="${kakao}" target="_blank" rel="noopener"><span>🧭 Kakao Map</span><small>${esc(t("directions"))}</small></a>
+        <a class="btn two" href="${kakao}" target="_blank" rel="noopener"><span>🧭 Kakao Map</span><small>${esc(t(byAddr ? "find_addr" : "directions"))}</small></a>
         <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
         <button class="btn" type="button" id="btnCopy">📋 ${esc(t("copy_ko"))}</button>
         <button class="btn" type="button" id="btnSave">${isSaved(p) ? "★ " + esc(t("saved")) : "☆ " + esc(t("save"))}</button>

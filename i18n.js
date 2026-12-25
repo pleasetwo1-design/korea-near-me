@@ -786,3 +786,20 @@ Object.assign(window.DEPT, {
   };
   for (const l in L) if (window.I18N[l]) K.forEach((k, i) => { window.I18N[l][k] = L[l][i]; });
 })();
+
+// 자료의 위치와 주소가 크게 다른 화장실(12/25)
+(() => {
+  const T = {
+    "en": "The location of this toilet on the map may be wrong. Please go by the address.",
+    "ko": "지도에 표시된 이 화장실의 위치가 틀릴 수 있어요. 주소를 보고 찾아가세요.",
+    "ja": "地図上のこのトイレの位置は間違っている可能性があります。住所を参考にしてください。",
+    "zh-CN": "地图上标注的这个厕所位置可能有误。请根据地址前往。",
+    "zh-TW": "地圖上這間廁所的位置可能有誤。請依地址前往。",
+    "fr": "L'emplacement de ces toilettes sur la carte est peut-être erroné. Veuillez vous fier à l'adresse.",
+    "es": "Es posible que la ubicación de este aseo en el mapa sea incorrecta. Por favor, guíate por la dirección.",
+    "pt": "A localização deste banheiro no mapa pode estar incorreta. Por favor, siga o endereço.",
+    "de": "Die Lage dieser Toilette auf der Karte ist möglicherweise falsch. Bitte orientieren Sie sich an der Adresse.",
+    "ru": "Местоположение этого туалета на карте может быть указано неверно. Пожалуйста, ориентируйтесь по адресу.",
+  };
+  for (const k in T) if (window.I18N[k]) window.I18N[k].loc_unsure = T[k];
+})();

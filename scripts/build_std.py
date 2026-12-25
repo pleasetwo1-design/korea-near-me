@@ -164,14 +164,24 @@ def build_points(layer, pk, label, row_fn, min_n=1000):
         log(f"  !! 실패: {e} - 기존 {label} 데이터를 그대로 둡니다.")
         return
     tiles = defaultdict(list)
-    n = 0
+    items = []
     for r in rows:
         lat, lon = ffloat(r.get("LATITUDE")), ffloat(r.get("LONGITUDE"))
         item = row_fn(r)
         if not item or lat is None or lon is None or not (33 <= lat <= 38.7 and 124.5 <= lon <= 132):
             continue
-        tiles[tile_key(lat, lon)].append([round(lat, 5), round(lon, 5)] + item)
-        n += 1
+        items.append([round(lat, 5), round(lon, 5)] + item)
+    if layer == "toilet":  # 자료의 위치가 틀린 곳 바로잡기(12/25 둔촌역)
+        try:
+            from fix_toilets import fix
+            items, notes = fix(items)
+            log(f"  위치 바로잡기: {sum(k[0] == '옮김' for k in notes)}곳 옮김, {sum(k[0] != '옮김' for k in notes)}곳 확인 필요 표시")
+        except Exception as e:  # noqa: BLE001
+            log(f"  !! 위치 바로잡기 실패: {e} - 기존 {label} 데이터를 그대로 둡니다.")
+            return
+    for it in items:
+        tiles[tile_key(it[0], it[1])].append(it)
+    n = len(items)
     if n < min_n:
         log(f"  {n}곳뿐이라 이상함 - 기존 데이터 유지")
         return
