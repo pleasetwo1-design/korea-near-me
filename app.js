@@ -111,7 +111,12 @@
     m.once("load", () => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } });
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
     m.on("load", applyMapLang);
-    m.on("moveend", () => { if (query) return; clearTimeout(moveTimer); moveTimer = setTimeout(refresh, 150); });
+    m.on("moveend", (e) => {
+      if (query) return;
+      keepList = !!e.pick && (keepList || !moveTimer); // 장소를 눌러 옮긴 것이면 보던 목록은 그대로
+      clearTimeout(moveTimer);
+      moveTimer = setTimeout(() => { const k = keepList; moveTimer = 0; keepList = false; refresh(k); }, 150);
+    });
     m.on("error", (e) => { if (mapState !== "ok") mapFail(); else console.warn(e && e.error); });
     m.on("style.load", () => {
       mapState = "ok";
@@ -120,13 +125,14 @@
       setupLayers();
       drawWalkRings();
       refresh();
+      if (picked && detailOpen()) { fitCard(); showPicked(picked); } // 지도보다 먼저 장소를 누른 때
     });
     showMe();
   }
   // 지도를 기다리지 않고 목록부터 보여 준다. 지도가 늦게라도 오면 style.load에서 되돌아온다
   function listOnly() { if (mapState === "wait") { mapState = "fail"; refresh(); } }
   function mapFail() { clearTimeout(noteTimer); listOnly(); drawMapNote(true); }
-  let moveTimer = 0, waitTimer = 0, noteTimer = 0, mapNote = false;
+  let moveTimer = 0, keepList = false, waitTimer = 0, noteTimer = 0, mapNote = false;
   function waitMap() {
     clearTimeout(waitTimer); clearTimeout(noteTimer);
     waitTimer = setTimeout(listOnly, 4000);
@@ -354,10 +360,14 @@
         "text-field": src === "places" ? ["get", "point_count_abbreviated"] : ["to-string", ["get", "label"]],
         "text-font": font, "text-size": 13, "text-allow-overlap": true }, paint: { "text-color": "#fff" } });
     }
-    map.addLayer({ id: "places-one", type: "circle", source: "places", filter: ["!", ["has", "point_count"]], paint: {
-      "circle-color": "#8e4ec6", "circle-radius": 8, "circle-stroke-color": "#fff", "circle-stroke-width": 2.5 } });
-    map.addLayer({ id: "places-sel", type: "circle", source: "places", filter: ["==", ["get", "i"], -1], paint: {
-      "circle-color": "rgba(0,0,0,0)", "circle-radius": 14, "circle-stroke-color": "#111", "circle-stroke-width": 3 } });
+    // 뾰족한 끝이 그 장소의 위치
+    const pinLayout = { "icon-image": ["get", "m"], "icon-anchor": "bottom", "icon-offset": [0, 3], "icon-allow-overlap": true, "icon-ignore-placement": true };
+    map.addLayer({ id: "places-one", type: "symbol", source: "places", filter: ["!", ["has", "point_count"]], layout: pinLayout });
+    // 고른 곳: 숫자로 묶인 곳 안에 있어도 보이게 따로 크게 그린다
+    map.addSource("picked", { type: "geojson", data: pickedData() });
+    map.addLayer({ id: "picked-pin", type: "symbol", source: "picked", layout: pinLayout });
+    map.addLayer({ id: "picked-name", type: "symbol", source: "picked", layout: { "text-field": ["get", "n"], "text-font": font, "text-size": 14, "text-anchor": "top",
+      "text-offset": [0, 0.4], "text-max-width": 12, "text-allow-overlap": true, "text-ignore-placement": true }, paint: { "text-color": "#111", "text-halo-color": "#fff", "text-halo-width": 2.5 } });
     for (const id of ["places-group", "places-count"]) {
       map.on("click", id, (e) => {
         const f = e.features[0], src = map.getSource("places");
@@ -373,7 +383,13 @@
     for (const id of ["grid-group", "grid-count"]) {
       map.on("click", id, (e) => map.easeTo({ center: e.features[0].geometry.coordinates, zoom: Math.max(map.getZoom() + 2.5, 11.5) }));
     }
-    map.on("click", "places-one", (e) => { const p = shown[e.features[0].properties.i]; if (p) { select(p); openDetail(p); } });
+    map.on("click", "places-one", (e) => {
+      if (map.queryRenderedFeatures(e.point, { layers: ["places-group"] }).length) return; // 숫자 묶음을 누른 것
+      const p = shown[e.features[0].properties.i]; if (p) { select(p); openDetail(p); }
+    });
+    map.on("click", (e) => { // PC에서는 창을 띄운 채 다른 핀이나 목록을 바로 누를 수 있고, 빈 곳을 누르면 닫힌다
+      if (detailOpen() && !map.queryRenderedFeatures(e.point, { layers: ["places-one", "places-group", "grid-group", "picked-pin"] }).length) closeDetail();
+    });
     for (const id of ["places-group", "places-count", "places-one", "grid-group", "grid-count"]) {
       map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
@@ -381,11 +397,44 @@
   }
   function paintColor(hex) {
     for (const id of ["places-group", "grid-group"]) if (map.getLayer(id)) map.setPaintProperty(id, "circle-color", hex);
-    // 닫힌 곳(영업시간 밖)은 회색
-    if (map.getLayer("places-one")) map.setPaintProperty("places-one", "circle-color", ["case", ["==", ["get", "s"], 1], CLOSED_HEX, hex]);
   }
+  // ---------- 핀 그림(12/25 사장님): 직접 그린 모양. 종류마다 한 번만 그려 두고 같은 그림을 쓴다 ----------
+  const PIN_W = 32, PIN_H = 40, PIN_DOT = 11;
+  function pinPath(g) { // 동그란 머리에서 아래 끝(16, 40)으로 모이는 모양
+    g.beginPath();
+    g.arc(16, 16, 15, Math.PI * 0.86, Math.PI * 0.14);
+    g.quadraticCurveTo(26, 29, 16, PIN_H);
+    g.quadraticCurveTo(6, 29, 16 + 15 * Math.cos(Math.PI * 0.86), 16 + 15 * Math.sin(Math.PI * 0.86));
+    g.closePath();
+  }
+  // 닫힌 곳(영업시간 밖)은 회색, 고른 곳은 크고 어느 종류와도 다른 색(검정 바탕에 노란 동그라미)
+  function pinImage(p, big) {
+    const id = `pin-${p.cat.id}-${p.shut ? 1 : 0}-${big ? 1 : 0}`;
+    if (!map.addImage || map.hasImage(id)) return id;
+    const k = big ? 1.55 : 1, ratio = 3, w = Math.round(Math.max(44, (PIN_W + 6) * k)), h = Math.round((PIN_H + 2) * k) + 3; // 둘레는 누르기 쉽게 비워 둠, 아래 3은 끝 테두리(icon-offset)
+    const c = document.createElement("canvas");
+    c.width = w * ratio; c.height = h * ratio;
+    const g = c.getContext("2d");
+    g.scale(ratio, ratio);
+    g.translate(w / 2 - (PIN_W / 2) * k, h - 3 - PIN_H * k);
+    g.scale(k, k);
+    pinPath(g);
+    g.lineWidth = 4; g.lineJoin = "round"; g.strokeStyle = "#fff"; g.stroke();
+    g.fillStyle = big ? "#16181d" : p.shut ? CLOSED_HEX : p.cat.hex; g.fill();
+    if (PIN_DOT) { g.beginPath(); g.arc(16, 16, PIN_DOT, 0, Math.PI * 2); g.fillStyle = big ? "#ffd43b" : "#fff"; g.fill(); }
+    if (p.shut && !big) g.globalAlpha = 0.6;
+    g.font = "13px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#111";
+    const m = g.measureText(p.cat.icon); // 기기마다 그림 높이가 달라 재서 가운데에 놓음
+    g.fillText(p.cat.icon, 16, 16 + ((m.actualBoundingBoxAscent || 11) - (m.actualBoundingBoxDescent || 3)) / 2);
+    map.addImage(id, g.getImageData(0, 0, c.width, c.height), { pixelRatio: ratio });
+    return id;
+  }
+  let picked = null;
+  const pickedData = () => (picked ? { type: "Feature", geometry: { type: "Point", coordinates: [picked.lon, picked.lat] }, properties: { m: pinImage(picked, true), n: title(picked) } } : EMPTY);
+  const detailOpen = () => !document.getElementById("detail").hidden;
   function select(p) {
-    if (map.getLayer("places-sel")) map.setFilter("places-sel", ["==", ["get", "i"], p ? p.i : -1]);
+    picked = p;
+    setSrc("picked", pickedData());
     document.querySelectorAll("#list li.on").forEach((x) => x.classList.remove("on"));
     if (p) { const li = document.querySelector(`#list li[data-i="${p.i}"]`); if (li) li.classList.add("on"); }
   }
@@ -450,7 +499,8 @@
     if (!shown.length && !(openOnly && hasHours())) document.getElementById("list").innerHTML = `<li class="empty">${esc(t("search_none"))}</li>`;
   }
 
-  async function refresh() {
+  // keep: 지도 핀만 채우고 보던 목록은 그대로 둔다(장소를 눌러 지도가 조금 옮겨졌을 때)
+  async function refresh(keep) {
     const my = ++seq;
     const c = catById(cat);
     // 자료 목록이 오기 전에 누르면 "근처에 없습니다"라고 하지 않고 비워 둔다. 자료가 오면 다시 불린다
@@ -502,13 +552,17 @@
       all.push(place(c, r, o));
     }
     all.sort((a, b) => a.d - b.d);
-    shown = onlyOpen(all);
+    const near = onlyOpen(all);
+    if (keep === true) {
+      const key = (p) => p.lat + "," + p.lon + p.n, had = new Set(shown.map(key));
+      shown = shown.concat(near.filter((p) => !had.has(key(p))));
+    } else { shown = near; listN = PAGE; }
     shown.forEach((p, i) => { p.i = i; });
-    listN = PAGE;
     setSrc("grid", EMPTY);
     gridMode = false;
     drawPlaces();
-    select(null);
+    if (keep === true) return;
+    if (!detailOpen()) select(null);
     renderList(shown.slice(0, listN), shown.length);
   }
 
@@ -548,7 +602,7 @@
   }
   function drawPlaces() {
     setSrc("places", { type: "FeatureCollection", features: shown.map((p) => ({
-      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i, s: p.shut ? 1 : 0 } })) });
+      type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i, m: pinImage(p) } })) });
   }
   function showUnknown() {
     shown = shown.concat(unknownRows);
@@ -667,8 +721,7 @@
       li.innerHTML = `<span class="num" style="background:${p.shut ? CLOSED_HEX : c.hex}">${c.icon}</span>
         <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
         <span class="li-dist">${fmtDist(p.d)}</span>`;
-      // 지도 안에 이미 보이는 곳이면 지도를 옮기지 않는다(옮기면 목록이 새로 만들어져 보던 가까운 곳들이 사라짐)
-      li.addEventListener("click", () => { select(p); if (query || !inBox(viewBox(0), p.lat, p.lon)) map.panTo([p.lon, p.lat]); openDetail(p); });
+      li.addEventListener("click", () => { select(p); openDetail(p); });
       ul.appendChild(li);
     });
     if (!subset && shown.length > items.length) {
@@ -742,7 +795,7 @@
     box.querySelectorAll(".saved-list li").forEach((li) => li.addEventListener("click", () => {
       const p = l[+li.dataset.k];
       document.getElementById("phrases").hidden = true;
-      map.panTo([p.lon, p.lat]);
+      select(p);
       openDetail(p);
     }));
     document.getElementById("phrases").hidden = false;
@@ -894,6 +947,8 @@
     const agoda = AFF.agodaCj ? AFF.agodaCj + encodeURIComponent(`https://www.agoda.com/search?textToSearch=${encodeURIComponent(p.n)}`) : "";
     const roomSearch = `https://www.google.com/search?q=${encodeURIComponent((p.r && p.r !== p.n ? p.r + " " : "") + p.n + " " + roadAddr)}`;
     document.getElementById("detailCard").innerHTML = `
+      <button class="card-x" type="button" id="btnX" aria-label="${esc(t("close"))}">✕</button>
+      <div class="card-in">
       <span class="badge" style="background:${p.cat.hex}">${esc(typeLabel(p))}</span>
       <h2>${esc(title(p))}</h2>
       ${title(p) !== p.n ? `<div class="ko">${esc(p.n)}</div>` : ""}
@@ -917,10 +972,12 @@
         ${x.url && /^https?:/.test(x.url) ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">🔗 ${esc(t("website"))}</a>` : ""}
         ${p.cat.id === "stay" && agoda && x.t !== "homestay" ? `<div class="row aff-note">${esc(t("aff_note"))}</div>` : ""}
         <button class="btn wide" type="button" id="btnClose">${esc(t("close"))}</button>
-      </div>`;
+      </div></div>`;
+    fitCard(); // 창을 띄우기 전에 높이를 정한다(띄운 뒤 줄이면 뒤 지도가 회색으로 남는 일이 있음)
     document.getElementById("detail").hidden = false;
+    showPicked(p);
     if (p.cat.id === "toilet") drawToilet(p);
-    document.getElementById("btnClose").onclick = closeDetail;
+    document.getElementById("btnClose").onclick = document.getElementById("btnX").onclick = closeDetail;
     document.getElementById("btnDriver").onclick = () => openDriver(p);
     document.getElementById("btnSave").onclick = (ev) => { toggleSaved(p); ev.currentTarget.textContent = isSaved(p) ? "★ " + t("saved") : "☆ " + t("save"); };
     const rc = document.getElementById("btnRoomCard"); // 12/20 사장님: 말이 안 통하는 숙소 직원에게 보여줄 카드
@@ -1043,7 +1100,39 @@
     document.getElementById("driver").hidden = false;
     document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; };
   }
-  function closeDetail() { document.getElementById("detail").hidden = true; }
+  // ---------- 누른 곳을 안내 창에 가리지 않는 지도 부분의 가운데로(12/25 사장님) ----------
+  let cardWatch = null;
+  function fitCard() {
+    const top = document.getElementById("map").getBoundingClientRect().top, side = innerHeight < 500 && innerWidth >= 600; // 옆으로 눕힌 휴대폰은 창이 오른쪽에 뜸
+    const wide = innerWidth >= 1080; // PC: 목록 옆(지도 오른쪽 아래)에 떠서 왼쪽 지도가 보임
+    document.getElementById("detailCard").style.maxHeight = map.blank || side ? "" : Math.max(240, wide ? innerHeight - top - 32 : Math.min(innerHeight * 0.85, innerHeight - top - 170)) + "px"; // 지도가 170px은 보이게
+  }
+  addEventListener("resize", () => { if (detailOpen()) fitCard(); });
+  function showPicked(p) {
+    if (cardWatch) cardWatch.disconnect();
+    const card = document.getElementById("detailCard");
+    if (map.blank) { // 지도가 없으면 가운데 위치만 기억
+      if (query || !inBox(viewBox(0), p.lat, p.lon)) map.panTo([p.lon, p.lat]);
+      return;
+    }
+    document.body.classList.add("peek"); // 목록을 올려 두었으면 창이 떠 있는 동안만 지도를 보인다
+    const keep = inBox(viewBox(0), p.lat, p.lon), zoom = gridMode || map.getZoom() < 13 ? 15 : map.getZoom();
+    const move = () => {
+      const m = document.getElementById("map").getBoundingClientRect();
+      const k = card.getBoundingClientRect();
+      const top = { w: m.width, h: Math.min(m.bottom, k.top) - m.top }, left = { w: Math.min(m.right, k.left) - m.left, h: m.height };
+      const free = Math.min(top.w, top.h) >= Math.min(left.w, left.h) ? top : left;
+      map.easeTo({ center: [p.lon, p.lat], zoom, offset: [(free.w - m.width) / 2, (free.h - m.height) / 2], duration: 350 }, { pick: keep });
+    };
+    if (!window.ResizeObserver) { move(); return; }
+    cardWatch = new ResizeObserver(move); // 창 높이가 나중에 바뀌어도(화장실 단추, 휴대폰 돌리기) 다시 맞춘다
+    cardWatch.observe(card);
+  }
+  function closeDetail() {
+    if (cardWatch) { cardWatch.disconnect(); cardWatch = null; }
+    document.getElementById("detail").hidden = true;
+    document.body.classList.remove("peek");
+  }
   document.getElementById("detail").addEventListener("click", (e) => { if (e.target.id === "detail") closeDetail(); });
 
   // 예상 택시 요금(서울 중형 미터 요금, 2023.2.1 시행표 — 서울시 교통 누리집 news.seoul.go.kr/traffic/archives/1659, 12/22 재확인. 2026.3.16 서울시 자율주행 택시 보도의 4,800·5,800·6,700원과도 같음: 주간 1.6km 4,800원·131m당 100원, 22~23·02~04시 5,800·120, 23~02시 6,700·140).
@@ -1257,7 +1346,7 @@
     window.ggCloseTop = () => {
       for (const id of ["driver", "phrases", "detail"]) {
         const el = document.getElementById(id);
-        if (el && !el.hidden) { el.hidden = true; return true; }
+        if (el && !el.hidden) { if (id === "detail") closeDetail(); else el.hidden = true; return true; }
       }
       return false;
     };

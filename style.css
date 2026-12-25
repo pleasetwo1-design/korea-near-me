@@ -240,3 +240,21 @@ h1 { font-size: 17px; margin: 0; }
 .tl-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
 .tl-thanks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .tl-thanks .btn { margin-left: auto; }
+
+/* 장소 안내 창(12/25): 뒤 지도를 어둡게 하지 않고, 누른 곳이 보이게 */
+#detail { background: none; }
+/* 흰 바탕(card)과 스크롤(card-in)을 나눔: 한 칸이 둘 다 하면 크롬에서 뒤 지도가 회색으로 비는 일이 있음 */
+#detail .card { position: relative; display: flex; flex-direction: column; padding: 0; overflow: hidden; box-shadow: 0 -4px 24px rgba(0,0,0,.28); }
+.card-in { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px max(22px, env(safe-area-inset-bottom)); }
+.card-in .badge { margin-right: 48px; }
+.card-in h2 { padding-right: 36px; }
+.card-x { position: absolute; top: 12px; right: 12px; z-index: 1; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 50%; background: #fff; color: var(--ink); font-size: 16px; cursor: pointer; }
+@media (max-width: 899px) { .lifting.peek .sheet { margin-top: 0; } }
+@media (max-height: 499px) and (min-width: 600px) {
+  #detail { justify-content: flex-end; }
+  #detail .card { width: 50%; max-width: 420px; max-height: 100%; border-radius: 18px 0 0 0; }
+}
+@media (min-width: 900px) and (min-height: 500px) {
+  #detail { right: 380px; justify-content: flex-end; pointer-events: none; }
+  #detail .card { width: 380px; margin: 0 16px 16px 0; border-radius: 18px; pointer-events: auto; }
+}
