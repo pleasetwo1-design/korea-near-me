@@ -12,6 +12,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import date, datetime, timedelta, timezone
@@ -32,7 +33,13 @@ def log(m):
     print(m, flush=True)
 
 
+REFUSED = None  # 포털이 거절하면(401·403·429) 그날은 더 묻지 않는다(법무 12/25)
+
+
 def get_json(path, pk, tries=4):
+    global REFUSED
+    if REFUSED:
+        raise RuntimeError(REFUSED)
     url = BASE + path
     last = None
     for i in range(tries):
@@ -46,6 +53,13 @@ def get_json(path, pk, tries=4):
             with urllib.request.urlopen(req, timeout=180) as r:
                 raw = r.read()
             return json.loads(raw.decode("utf-8"))
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403, 429):
+                REFUSED = f"포털이 거절함({e.code}) - 오늘은 더 받지 않음"
+                raise RuntimeError(REFUSED) from e
+            last = e
+            log(f"  재시도 {i + 1}: {e}")
+            time.sleep(8 * (i + 1))
         except Exception as e:  # noqa: BLE001
             last = e
             log(f"  재시도 {i + 1}: {e}")
