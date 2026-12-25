@@ -16,6 +16,8 @@
 행정안전부 지방행정 인허가·생활편의 데이터 (file.localdata.go.kr) — 영업 중인 곳만 사용.
 의료기관·약국 좌표는 EPSG:5174 → WGS84 로 변환.
 
+경찰·ATM·대사관 자료와 역 위치는 OpenStreetMap(© OpenStreetMap contributors, ODbL). 일부 역 화장실 위치도 여기에 맞춰 고침 → [data/LICENSE.md](data/LICENSE.md)
+
 ## 원칙
 - 긴급 화면(응급실·약국·119)에는 광고를 넣지 않는다.
 - 인증키 등 비밀값은 저장소 비밀값(Secrets)에만 둔다.
