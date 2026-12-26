@@ -19,10 +19,25 @@
     { id: "atm", icon: "🏧", hex: "#5f6b7a" },
     { id: "stay", icon: "🏠", hex: "#8e4ec6" },
     { id: "events", icon: "🎉", hex: "#d6409f" },
+    { id: "museum", icon: "🏛️", hex: "#7048e8" },
     { id: "police", icon: "👮", hex: "#1d3b8b" },
     { id: "embassy", icon: "🏳️", hex: "#b7791f" },
     { id: "park", icon: "🌳", hex: "#2f9e44" },
   ];
+  // 화면에 보이는 단추(12/27 사장님: 줄이고 순서 바꾸기). 둘을 묶은 단추는 안에서 고른다. 자료 분류(CATS)는 그대로
+  const GROUPS = [
+    { id: "toilet", m: ["toilet"] },
+    { id: "pharmacy", m: ["pharmacy"] },
+    { id: "medical", m: ["medical"] },
+    { id: "wifi", m: ["wifi"] },
+    { id: "atm", m: ["atm"] },
+    { id: "stay", m: ["stay"] },
+    { id: "see", icon: "🎭", m: ["events", "museum"] },
+    { id: "safety", icon: "👮", m: ["police", "embassy"] },
+    { id: "park", m: ["park"] },
+    { id: "food", m: ["food"] },
+  ];
+  const FIRST = 4; // 첫 줄에 나오는 단추 수
   const DEPT_ORDER = ["en", "ja", "zh-CN", "zh-TW", "fr", "es", "pt", "de", "ru"];
   const SEOUL = [37.5665, 126.978];
   const MIN_ZOOM = 7;     // 모든 분류 공통: 이보다 멀리 보면 "확대하세요" 안내
@@ -212,12 +227,85 @@
     const cats = availableCats();
     if (meta && !cats.find((c) => c.id === cat)) cat = cats[0].id; // 기본: 첫 번째(화장실)
     if (!cat) cat = CATS[0].id;
-    document.getElementById("cats").innerHTML = cats.map((c) => {
-      const on = c.id === cat;
-      return `<button class="chip" type="button" role="tab" data-cat="${c.id}" aria-selected="${on}" style="${on ? "background:" + c.hex + ";border-color:" + c.hex : ""}">
-        <span aria-hidden="true">${c.icon}</span>${esc(t("cat_" + c.id))}</button>`;
-    }).join("");
+    drawMenu();
   }
+
+  const groupIcon = (g) => g.icon || catById(g.m[0]).icon;
+  const members = (g) => g.m.filter((id) => availableCats().some((c) => c.id === id));
+  const groupOf = (id) => GROUPS.find((g) => g.m.includes(id));
+  // 묶음 단추는 안에 하나만 있으면 그 이름을 그대로 쓴다
+  const groupName = (g) => { const m = members(g); return t("cat_" + (m.length === 1 ? m[0] : g.m.length === 1 ? g.m[0] : g.id)); };
+  // 사용자가 바꾼 순서(이 휴대폰에만 저장). 새로 생긴 단추는 뒤에 붙는다
+  function groupList() {
+    let saved = [];
+    try { saved = JSON.parse(store.get("knm-order") || "[]"); } catch (e) { /* 무시 */ }
+    const rank = (g) => { const i = saved.indexOf(g.id); return i < 0 ? 100 + GROUPS.indexOf(g) : i; };
+    return GROUPS.filter((g) => members(g).length).sort((a, b) => rank(a) - rank(b));
+  }
+  function chip(g, on, label, icon, hex, attr) {
+    return `<button class="chip" type="button" ${attr} aria-selected="${on}" style="${on ? "background:" + hex + ";border-color:" + hex : ""}">
+        <span aria-hidden="true">${icon}</span>${esc(label)}</button>`;
+  }
+  function drawMenu() {
+    const list = groupList(), cur = groupOf(cat), hex = catById(cat).hex;
+    const first = list.slice(0, FIRST), inFirst = first.includes(cur);
+    const short = (g) => (g.id === "wifi" ? t("chip_wifi") : groupName(g)); // 첫 줄은 좁아서 짧게
+    const one = (g) => chip(g, g === cur, short(g), groupIcon(g), hex, `role="tab" data-group="${g.id}"${members(g).length === 1 ? ` data-cat="${members(g)[0]}"` : ""}`);
+    // 지금 보는 분류가 첫 줄에 없으면 '더보기' 자리에 그 이름을 보여 준다
+    const more = chip(null, !inFirst, inFirst ? t("more") : groupName(cur), inFirst ? "⋯" : groupIcon(cur), hex, 'id="moreBtn" aria-haspopup="dialog"');
+    document.getElementById("cats").innerHTML = first.map(one).join("") + more;
+    const sub = document.getElementById("subcats"), m = cur ? members(cur) : [];
+    sub.hidden = m.length < 2;
+    sub.innerHTML = m.length < 2 ? "" : m.map((id) => chip(null, id === cat, t("cat_" + id), catById(id).icon, catById(id).hex, `data-cat="${id}"`)).join("");
+  }
+  function setCat(id) {
+    if (!id || id === cat) return false;
+    cat = id;
+    tap("cat:" + cat);
+    store.set("knm-cat", cat);
+    const g = groupOf(cat);
+    if (g.m.length > 1) store.set("knm-in-" + g.id, cat); // 묶음 안에서 마지막에 고른 것
+    drawMenu();
+    document.getElementById("sheet").scrollTop = 0;
+    refresh();
+    return true;
+  }
+  function pickGroup(id) {
+    const g = GROUPS.find((x) => x.id === id), m = members(g);
+    if (m.includes(cat)) return;
+    const last = store.get("knm-in-" + g.id);
+    setCat(m.includes(last) ? last : m[0]);
+  }
+  // 전체 메뉴 창: 고르기 ↔ 순서 바꾸기
+  let menuEdit = false;
+  function drawMenuSheet() {
+    const list = groupList(), cur = groupOf(cat);
+    const head = `<div class="menu-head"><h2>${esc(t(menuEdit ? "menu_order" : "menu_all"))}</h2><button type="button" class="menu-link" id="menuMode">${esc(t(menuEdit ? "menu_done" : "menu_order"))}</button></div>`;
+    const body = menuEdit
+      ? `<p class="menu-note">${esc(t("menu_note").replace("{n}", FIRST))}</p>` + list.map((g, i) => `<div class="menu-row${i === FIRST - 1 ? " cut" : ""}"><span aria-hidden="true">${groupIcon(g)}</span><span class="name">${esc(groupName(g))}</span>
+          <button type="button" data-move="${g.id}" data-d="-1" aria-label="${esc(groupName(g))} ▲"${i ? "" : " disabled"}>▲</button><button type="button" data-move="${g.id}" data-d="1" aria-label="${esc(groupName(g))} ▼"${i < list.length - 1 ? "" : " disabled"}>▼</button></div>`).join("") +
+        `<button type="button" class="menu-link" id="menuReset">${esc(t("menu_reset"))}</button>`
+      : `<div class="menu-grid">${list.map((g) => `<button type="button" data-pick="${g.id}"${g === cur ? ' class="on"' : ""}><span aria-hidden="true">${groupIcon(g)}</span>${esc(groupName(g))}</button>`).join("")}</div>`;
+    document.getElementById("menuList").innerHTML = head + body + `<button type="button" class="btn" id="menuClose">${esc(t("close"))}</button>`;
+  }
+  const closeMenu = () => { document.getElementById("menu").hidden = true; menuEdit = false; };
+  document.getElementById("menu").addEventListener("click", (e) => {
+    if (e.target.id === "menu" || e.target.closest("#menuClose")) { closeMenu(); return; }
+    if (e.target.closest("#menuMode")) { menuEdit = !menuEdit; drawMenuSheet(); return; }
+    if (e.target.closest("#menuReset")) { store.set("knm-order", "[]"); drawMenuSheet(); drawMenu(); return; }
+    const mv = e.target.closest("[data-move]");
+    if (mv) {
+      const ids = groupList().map((g) => g.id), i = ids.indexOf(mv.dataset.move), j = i + Number(mv.dataset.d);
+      if (j < 0 || j >= ids.length) return;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      store.set("knm-order", JSON.stringify(ids));
+      drawMenuSheet();
+      drawMenu();
+      return;
+    }
+    const pick = e.target.closest("[data-pick]");
+    if (pick) { closeMenu(); pickGroup(pick.dataset.pick); }
+  });
 
   // 버튼별 누른 횟수만 센다(12/20 사장님 승인). 날짜·버튼 이름·횟수만 저장, 사람·기기·위치는 보내지 않음
   function tap(k) {
@@ -233,14 +321,13 @@
 
   document.getElementById("cats").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
-    if (!b || b.dataset.cat === cat) return;
-    cat = b.dataset.cat;
-    tap("cat:" + cat);
-    store.set("knm-cat", cat);
-    renderCats();
-    document.getElementById("sheet").scrollTop = 0;
-    b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-    refresh();
+    if (!b) return;
+    if (b.id === "moreBtn") { menuEdit = false; drawMenuSheet(); document.getElementById("menu").hidden = false; return; }
+    pickGroup(b.dataset.group);
+  });
+  document.getElementById("subcats").addEventListener("click", (e) => {
+    const b = e.target.closest(".chip");
+    if (b) setCat(b.dataset.cat);
   });
 
   document.getElementById("lang").addEventListener("change", (e) => {
@@ -599,7 +686,7 @@
   }
 
   // ---------- 지금 문 열었나? (계산은 hours.js. 한국 시간 기준, 모르면 null) ----------
-  const HOURS_CATS = ["toilet", "pharmacy", "medical"]; // 여는 시간 자료가 있는 분류
+  const HOURS_CATS = ["toilet", "pharmacy", "medical", "museum"]; // 여는 시간 자료가 있는 분류
   const SOON = 60; // 닫히기 몇 분 전부터 알려 줄지
   const openState = (x) => window.KNMHours.state(x);
   let openOnly = false;      // '지금 문 연 곳만' 단추(앱을 새로 열면 꺼진 상태로 시작)
@@ -666,6 +753,7 @@
       case "police": return t("t_pol_" + (x.t || "police"));
       case "atm": return t("t_atm_" + (x.t || "atm"));
       case "embassy": return t("t_embassy") + (x.c ? " · " + countryName(x.c) : "");
+      case "museum": return t(x.art ? "t_gallery" : "t_museum");
       case "events": return t(x.k === "festival" ? "t_festival" : "t_event");
       case "food": return x.f ? foodType(x.f) : t("t_food");
       default: return t("t_" + p.cat.id);
@@ -954,6 +1042,12 @@
       if (!p.p) extra += `<div class="row" style="color:var(--sub)">${esc(t("no_phone"))}</div>`;
     } else if (p.cat.id === "food" && x.m) {
       extra += row(t("menu"), esc(x.m));
+    } else if (p.cat.id === "museum") {
+      if (x.hw) extra += row(t("open_hours"), esc(x.hw) + tag);
+      if (x.he) extra += row(t("hol_hours"), esc(x.he));
+      if (x.cl) extra += row(t("closed_days"), esc(x.cl));
+      if (x.fee) extra += row(t("fee"), x.fee === "0" ? esc(t("free")) : esc(x.fee) + "₩");
+      if (x.rd) extra += row(t("record_date"), esc(x.rd));
     } else if (p.cat.id === "events") {
       const w = eventWhen(x);
       extra += row(t("dates"), esc(w.range) + (w.on ? ` <span class="now">${esc(t("now_on"))}</span>` : ""));
@@ -965,7 +1059,7 @@
     if (p.cat.id === "atm") extra += `<div class="atm-note" style="margin:8px 0">💳 ${esc(t("atm_foreign"))}</div>`;
     if (hs && (x.w || x.o)) extra += `<div class="row hours-note">${esc(t("hours_note"))}${p.p && p.cat.id !== "toilet" ? " " + esc(t("call_first")) : ""}</div>`;
     else if (hs) extra += `<div class="row hours-note">${esc(t("hours_unknown"))}</div>`;
-    const needTr = lang !== "ko" && (p.cat.id === "events" || p.cat.id === "food");
+    const needTr = lang !== "ko" && (p.cat.id === "events" || p.cat.id === "food" || p.cat.id === "museum");
     const trText = [p.n, x.ds || x.m || "", x.fee || ""].filter(Boolean).join("\n");
     const showCall = tel && p.cat.id !== "wifi" && p.cat.id !== "toilet";
     // 네이버는 작은 업소 이름은 못 찾는 경우가 많아, 도로명 주소(층·호수·괄호 뺀 것)로 검색
@@ -1100,8 +1194,7 @@
       document.getElementById("q").value = "";
       document.getElementById("qClear").hidden = true;
       query = "";
-      const chip = document.querySelector(`.chip[data-cat="${b.dataset.cat}"]`);
-      if (chip && b.dataset.cat !== cat) chip.click(); else refresh();
+      if (!setCat(b.dataset.cat)) refresh();
     }));
     document.getElementById("phrases").hidden = false;
     document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
@@ -1374,7 +1467,7 @@
     // 뒤로가기: 검색 중이면 검색만 닫음(종료 확인 창보다 먼저)
     // 뒤로가기 공통 v4.1: 위에 뜬 창(택시 카드·부탁 카드·장소 상세)을 위에서부터 하나만 닫는다
     window.ggCloseTop = () => {
-      for (const id of ["driver", "phrases", "detail"]) {
+      for (const id of ["driver", "phrases", "detail", "menu"]) {
         const el = document.getElementById(id);
         if (el && !el.hidden) { if (id === "detail") closeDetail(); else el.hidden = true; return true; }
       }
@@ -1395,7 +1488,7 @@
       // 12/23: 기록 수를 '열려 있는 것의 수'에 맞춘다. 창이 잇달아 닫히고 열릴 때 history.back()이 뒤늦게 실행돼
       // 새 창의 기록이 지워지고, 다음 뒤로가기에서 앱 밖으로 나가던 오류를 막는다(저장한 곳 → 상세 → 뒤로)
       const depth = () => (history.state && history.state.knmOv) || 0; // 지금 서 있는 기록의 깊이
-      const want = () => ["driver", "phrases", "detail"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (box.value ? 1 : 0) + (listUp ? 1 : 0);
+      const want = () => ["driver", "phrases", "detail", "menu"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (box.value ? 1 : 0) + (listUp ? 1 : 0);
       let busy = 0, last = 0, tm = 0; // busy: 우리가 부른 이동이 끝나기를 기다리는 중
       const sync = () => {
         if (busy) return;

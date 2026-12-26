@@ -24,7 +24,7 @@
 <meta name="theme-color" content="#0f6fff">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261243">
+<link rel="stylesheet" href="style.css?v=20261246">
 </head>
 <body>
 <header class="top">
@@ -43,6 +43,7 @@
 </header>
 
 <nav class="cats" id="cats"></nav>
+<div id="subcats" class="cats subcats" hidden></div>
 
 <div id="gnote" class="gnote" hidden><span id="gnoteText"></span><button type="button" id="gnoteOk"></button></div>
 
@@ -68,6 +69,10 @@
 <!-- 광고 자리 (7단계에서 연결). 긴급 화면에는 넣지 않음 -->
 <div id="ad-slot" class="ad-slot" hidden></div>
 
+<div id="menu" class="detail" hidden role="dialog" aria-modal="true">
+  <div class="card" id="menuList"></div>
+</div>
+
 <div id="detail" class="detail" hidden role="dialog" aria-modal="true">
   <div class="card" id="detailCard"></div>
 </div>
@@ -81,11 +86,11 @@
 </div>
 
 <script async src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" onload="window.knmMapLib&&knmMapLib(true)" onerror="window.knmMapErr=1;window.knmMapLib&&knmMapLib(false)"></script>
-<script src="i18n.js?v=20261243"></script>
+<script src="i18n.js?v=20261246"></script>
 <script src="phrases.js?v=20261222"></script>
 <script src="nonum.js?v=20261223"></script>
 <script src="hours.js?v=20261226"></script>
-<script src="app.js?v=20261243"></script>
+<script src="app.js?v=20261246"></script>
 <script src="exit-guard.js?v=20261222c"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
