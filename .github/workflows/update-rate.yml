@@ -2,7 +2,7 @@ name: 달러 환율 갱신
 
 on:
   schedule:
-    - cron: "30 2 * * 1-5"   # 평일 한국시간 11시 30분(수출입은행 값은 11시 전후에 나옴)
+    - cron: "30 2 * * *"   # 매일 한국시간 11시 30분(원본은 하루 한 번 바뀜)
   workflow_dispatch: {}
 
 permissions:
@@ -19,8 +19,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: 환율 받기
-        env:
-          KOREAEXIM_KEY: ${{ secrets.KOREAEXIM_KEY }}
         run: python3 scripts/build_rate.py
       - name: 바뀐 값 저장
         run: |

@@ -500,7 +500,7 @@
     if (!shown.length && !(openOnly && hasHours())) document.getElementById("list").innerHTML = `<li class="empty">${esc(t("search_none"))}</li>`;
   }
 
-  // ATM 화면의 달러 환율 한 줄. 값(data/usd.json)이 없거나 14일 넘게 묵었으면 숨긴다
+  // ATM 화면의 달러 환율 한 줄. 값(data/usd.json)이 없거나 일주일 넘게 새 값이 없으면 숨긴다
   let usd = null;
   function showUsd() {
     const el = document.getElementById("usdRate");
@@ -508,8 +508,15 @@
     if (cat !== "atm") return;
     if (!usd) usd = fetch("data/usd.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     usd.then((u) => {
-      if (cat !== "atm" || !u || !(u.krw > 0) || !(Date.now() - Date.parse(u.date) < 15 * 864e5)) return;
-      el.textContent = "💵 " + t("usd_rate").replace("{r}", Math.round(u.krw).toLocaleString("en-US")).replace("{d}", u.date);
+      if (cat !== "atm" || !u || !(u.krw > 0) || !(Date.now() - Date.parse(u.date) < 8 * 864e5)) return;
+      el.textContent = "💵 " + t("usd_rate").replace("{r}", Math.round(u.krw).toLocaleString("en-US")).replace("{d}", u.date) + " ";
+      // 자료 제공처 약관이 요구하는 링크(글자 그대로)
+      const a = document.createElement("a");
+      a.href = "https://www.exchangerate-api.com";
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = "Rates By Exchange Rate API";
+      el.appendChild(a);
       el.hidden = false;
     });
   }
