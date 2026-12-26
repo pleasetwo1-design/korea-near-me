@@ -500,6 +500,20 @@
     if (!shown.length && !(openOnly && hasHours())) document.getElementById("list").innerHTML = `<li class="empty">${esc(t("search_none"))}</li>`;
   }
 
+  // ATM 화면의 달러 환율 한 줄. 값(data/usd.json)이 없거나 14일 넘게 묵었으면 숨긴다
+  let usd = null;
+  function showUsd() {
+    const el = document.getElementById("usdRate");
+    el.hidden = true;
+    if (cat !== "atm") return;
+    if (!usd) usd = fetch("data/usd.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    usd.then((u) => {
+      if (cat !== "atm" || !u || !(u.krw > 0) || !(Date.now() - Date.parse(u.date) < 15 * 864e5)) return;
+      el.textContent = "💵 " + t("usd_rate").replace("{r}", Math.round(u.krw).toLocaleString("en-US")).replace("{d}", u.date);
+      el.hidden = false;
+    });
+  }
+
   // keep: 지도 핀만 채우고 보던 목록은 그대로 둔다(장소를 눌러 지도가 조금 옮겨졌을 때)
   async function refresh(keep) {
     const my = ++seq;
@@ -511,6 +525,7 @@
     const atmNote = document.getElementById("atmNote");
     atmNote.hidden = cat !== "atm";
     atmNote.textContent = cat === "atm" ? "💳 " + t("atm_foreign") : "";
+    showUsd();
     let layer = cat;
     if (cat === "stay" && stayHome && meta.layers.homestay) layer = "homestay";
     if (query) return searchRefresh(my, c, layer);

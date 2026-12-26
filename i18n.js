@@ -827,3 +827,20 @@ Object.assign(window.DEPT, {
   };
   for (const l in U) if (window.I18N[l]) window.I18N[l].atm_unknown = U[l];
 })();
+
+// ATM 화면의 달러 환율 한 줄
+(() => {
+  const L = {
+    "en": "1 USD = ₩{r} ({d}, Korea Eximbank base rate). Your actual rate may differ.",
+    "ko": "1달러 = {r}원 ({d} 수출입은행 매매기준율). 실제 내는 돈은 다를 수 있어요.",
+    "ja": "1米ドル = {r}ウォン（{d}、韓国輸出入銀行の基準レート）。実際のレートは異なる場合があります。",
+    "zh-CN": "1美元 = {r}韩元（{d}，韩国进出口银行基准汇率）。实际汇率可能不同。",
+    "zh-TW": "1美元 = {r}韓元（{d}，韓國進出口銀行基準匯率）。實際匯率可能不同。",
+    "es": "1 USD = ₩{r} ({d}, tipo de referencia del Korea Eximbank). El cambio real puede variar.",
+    "fr": "1 USD = ₩{r} ({d}, taux de référence de la Korea Eximbank). Le taux réel peut différer.",
+    "de": "1 USD = ₩{r} ({d}, Referenzkurs der Korea Eximbank). Ihr tatsächlicher Kurs kann abweichen.",
+    "pt": "1 USD = ₩{r} ({d}, taxa de referência do Korea Eximbank). A taxa real pode ser diferente.",
+    "ru": "1 USD = ₩{r} ({d}, базовый курс Korea Eximbank). Фактический курс может отличаться."
+  };
+  for (const l in L) if (window.I18N[l]) window.I18N[l].usd_rate = L[l];
+})();

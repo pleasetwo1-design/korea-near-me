@@ -24,7 +24,7 @@
 <meta name="theme-color" content="#0f6fff">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261242">
+<link rel="stylesheet" href="style.css?v=20261243">
 </head>
 <body>
 <header class="top">
@@ -60,6 +60,7 @@
   <button id="openBtn" class="open-btn" type="button" aria-pressed="false" hidden></button></div>
   <div id="stayBox" class="stay-box" hidden></div>
   <p id="atmNote" class="atm-note" hidden></p>
+  <p id="usdRate" class="usd-rate" hidden></p>
   <ul id="list"></ul>
   <footer class="foot"><span id="source"></span> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span id="updated"></span> · <a href="privacy.html" target="_blank" rel="noopener">Privacy / 개인정보처리방침</a></footer>
 </section>
@@ -80,11 +81,11 @@
 </div>
 
 <script async src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" onload="window.knmMapLib&&knmMapLib(true)" onerror="window.knmMapErr=1;window.knmMapLib&&knmMapLib(false)"></script>
-<script src="i18n.js?v=20261242"></script>
+<script src="i18n.js?v=20261243"></script>
 <script src="phrases.js?v=20261222"></script>
 <script src="nonum.js?v=20261223"></script>
 <script src="hours.js?v=20261226"></script>
-<script src="app.js?v=20261242"></script>
+<script src="app.js?v=20261243"></script>
 <script src="exit-guard.js?v=20261222c"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
