@@ -654,7 +654,10 @@
     const k = Object.keys(map_).find((key) => ko.indexOf(key) === 0);
     return k ? t(map_[k]) : ko;
   }
+  // 지도 자료에 이름도 은행도 없는 ATM은 자료에 "ATM"으로만 들어 있다(scripts/build_osm.py)
+  const noBankAtm = (p) => p.cat.id === "atm" && p.n === "ATM";
   function title(p) {
+    if (noBankAtm(p)) return t("atm_unknown");
     if (lang === "ko" || p.cat.id === "events") return p.n;
     const nm = p.x && p.x.nm;
     if (nm) {
@@ -705,7 +708,7 @@
       ul.appendChild(back);
     }
     items.forEach((p) => {
-      let sub = [typeLabel(p), lang === "ko" ? p.a : p.n].filter((v) => v && String(v).trim()).join(" · ");
+      let sub = [typeLabel(p), lang === "ko" ? p.a : noBankAtm(p) ? "" : p.n].filter((v) => v && String(v).trim()).join(" · ");
       let depts = "";
       if (cat === "medical" && p.x.d && p.x.d.length) {
         const names = [...new Set(p.x.d.map((d) => (typeof d === "number" ? (meta.depts || [])[d] : d)).filter(Boolean).map(dept))];
@@ -956,7 +959,7 @@
       <div class="card-in">
       <span class="badge" style="background:${p.cat.hex}">${esc(typeLabel(p))}</span>
       <h2>${esc(title(p))}</h2>
-      ${title(p) !== p.n ? `<div class="ko">${esc(p.n)}</div>` : ""}
+      ${title(p) !== p.n && !noBankAtm(p) ? `<div class="ko">${esc(p.n)}</div>` : ""}
       <div class="row">${esc(p.a)}</div>
       ${extra}
       ${p.cat.id === "toilet" ? `<div id="toiletBox" class="toilet-box" hidden></div>` : ""}

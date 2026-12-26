@@ -819,4 +819,11 @@ Object.assign(window.DEPT, {
     ru: "Не все банкоматы принимают иностранные карты. Ищите надпись «Global ATM» и логотип вашей карты (Visa, Mastercard и т. д.).",
   };
   for (const l in L) if (window.I18N[l]) window.I18N[l].atm_foreign = L[l];
+  const U = {
+    en: "ATM (bank name not confirmed)", ko: "ATM (은행 이름 확인 안 됨)", ja: "ATM（銀行名未確認）",
+    "zh-CN": "ATM（银行名称未确认）", "zh-TW": "ATM（銀行名稱未確認）", es: "Cajero (banco sin confirmar)",
+    fr: "Distributeur (banque non confirmée)", de: "Geldautomat (Bank nicht bestätigt)",
+    pt: "Caixa eletrônico (banco não confirmado)", ru: "Банкомат (банк не подтверждён)",
+  };
+  for (const l in U) if (window.I18N[l]) window.I18N[l].atm_unknown = U[l];
 })();
