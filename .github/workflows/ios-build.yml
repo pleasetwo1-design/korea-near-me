@@ -1,0 +1,47 @@
+name: 아이폰 앱 시험 빌드 (서명 없음, 시뮬레이터)
+
+on:
+  push:
+    branches: [ios-app]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: 앱에 담을 파일 모으기
+        working-directory: ios-app
+        run: |
+          npm install --no-audit --no-fund
+          python3 build_www.py
+          npx cap sync ios
+      - name: 빌드
+        working-directory: ios-app/ios/App
+        run: |
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
+          exit ${PIPESTATUS[0]}
+      - name: 시뮬레이터에서 켜서 화면 찍기
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d,reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          xcrun simctl bootstatus "$UDID" -b
+          APP=ios-app/ios/App/build/Build/Products/Debug-iphonesimulator/App.app
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl privacy "$UDID" grant location com.gotganlink.koreanearme
+          xcrun simctl location "$UDID" set 37.5663,126.9779
+          xcrun simctl launch "$UDID" com.gotganlink.koreanearme
+          sleep 45
+          mkdir shots && xcrun simctl io "$UDID" screenshot shots/home.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ios-screens
+          path: shots
+          retention-days: 7

@@ -991,6 +991,7 @@
         <a class="btn two" href="${kakao}" target="_blank" rel="noopener"><span>🧭 Kakao Map</span><small>${esc(t(byAddr ? "find_addr" : "directions"))}</small></a>
         <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
         <button class="btn" type="button" id="btnCopy">📋 ${esc(t("copy_ko"))}</button>
+        ${window.knmShare || navigator.share ? `<button class="btn" type="button" id="btnShare">📤 ${esc(t("share"))}</button>` : ""}
         <button class="btn" type="button" id="btnSave">${isSaved(p) ? "★ " + esc(t("saved")) : "☆ " + esc(t("save"))}</button>
         <a class="btn" href="${google}" target="_blank" rel="noopener">🧭 Google Maps</a>
         ${p.cat.id === "stay" && agoda && x.t !== "homestay" ? `<a class="btn primary" href="${agoda}" target="_blank" rel="noopener sponsored">🏨 ${esc(t("book_agoda"))}</a>` : ""}
@@ -1013,6 +1014,11 @@
     const rc = document.getElementById("btnRoomCard"); // 12/20 사장님: 말이 안 통하는 숙소 직원에게 보여줄 카드
     if (rc) rc.onclick = () => showPhrase("room");
     document.getElementById("btnCopy").onclick = (ev) => copyText(p.n + "\n" + p.a, ev.currentTarget);
+    const btnShare = document.getElementById("btnShare"); // 일행에게 보내기: 한국어 이름·주소·네이버 지도
+    if (btnShare) btnShare.onclick = () => {
+      const text = p.n + "\n" + p.a + "\n" + naver;
+      if (window.knmShare) window.knmShare(text); else navigator.share({ text }).catch(() => {});
+    };
   }
   function copyText(text, btn) {
     const done = () => { if (btn) btn.textContent = "✅ " + t("copied"); };

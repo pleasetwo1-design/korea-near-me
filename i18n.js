@@ -844,3 +844,9 @@ Object.assign(window.DEPT, {
   };
   for (const l in L) if (window.I18N[l]) window.I18N[l].usd_rate = L[l];
 })();
+
+// 장소 공유 버튼
+(() => {
+  const L = {"en": "Share", "ko": "공유", "ja": "共有", "zh-CN": "分享", "zh-TW": "分享", "es": "Compartir", "fr": "Partager", "de": "Teilen", "pt": "Compartilhar", "ru": "Поделиться"};
+  for (const l in L) if (window.I18N[l]) window.I18N[l].share = L[l];
+})();

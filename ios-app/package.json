@@ -1,0 +1,13 @@
+{
+  "name": "korea-near-me-ios",
+  "private": true,
+  "dependencies": {
+    "@capacitor/core": "9.2.1",
+    "@capacitor/ios": "9.2.1",
+    "@capacitor/geolocation": "9.0.1",
+    "@capacitor/share": "9.0.3",
+    "@capawesome/capacitor-app-shortcuts": "9.0.0",
+    "maplibre-gl": "4.7.1"
+  },
+  "devDependencies": { "@capacitor/cli": "9.2.1" }
+}
