@@ -280,12 +280,76 @@ def build_toilets():
     build_points("toilet", "15012892", "화장실", toilet_row)
 
 
+# 휴관 글에서 '매주 쉬는 요일'만 읽는다. 확실하지 않으면 None → 앱은 '열림/닫힘'을 말하지 않고 글만 보여 준다
+_WD = "월화수목금토일"
+_OK_WORDS = r"(매주|요일|휴관|휴무|일|및|단|공휴일|법정공휴일|신정|설날|설|추석|연휴|당일|1월1일|1월 1일|명절|정기)"
+
+
+def closed_weekdays(text):
+    s = re.sub(r"\s+", "", text or "")
+    if not s or "(" in s or "단" in s or "첫" in s or "째" in s or "격주" in s:
+        return None
+    if s in ("연중무휴", "없음", "무휴"):
+        return set()
+    days = set()
+    for tok in re.split(r"[,+·/및]", s):
+        m = re.fullmatch(r"(?:매주)?([월화수목금토일])(?:요일)?(?:휴관|휴무)?", tok)
+        if m:
+            days.add(_WD.index(m.group(1)))
+        elif not re.fullmatch(r"(?:1월1일|신정|설날?|추석)(?:당일|연휴)?(?:휴관|휴무)?|(?:설날?추석)(?:당일|연휴)?", tok):
+            return None
+    return days or None
+
+
+def _hhmm(v):
+    m = re.fullmatch(r"(\d{1,2}):(\d{2})", (v or "").strip())
+    return f"{int(m.group(1)):02d}{m.group(2)}" if m else ""
+
+
+def museum_row(r):
+    from build_data import roman
+    name = pick(r, "FCLTY_NM")
+    if not name:
+        return None
+    x = {}
+    if "미술" in pick(r, "FCLTY_TYPE"):
+        x["art"] = 1
+    a, b = _hhmm(r.get("WEEKDAY_OPER_OPEN_HHMM")), _hhmm(r.get("WEEKDAY_OPER_COLSE_HHMM"))
+    ha, hb = _hhmm(r.get("HOLIDAY_OPER_OPEN_HHMM")), _hhmm(r.get("HOLIDAY_CLOSE_OPEN_HHMM"))
+    if a and b and a != b:
+        x["hw"] = f"{a[:2]}:{a[2:]}–{b[:2]}:{b[2:]}"
+    if ha and hb and ha != hb:
+        x["he"] = f"{ha[:2]}:{ha[2:]}–{hb[:2]}:{hb[2:]}"
+    closed = pick(r, "RSTDE_INFO")
+    if closed:
+        x["cl"] = short(closed, 80)
+    days = closed_weekdays(closed)
+    if days is not None and "hw" in x:
+        week = [a + b] * 5 + [ha + hb if "he" in x else a + b] * 2
+        x["w"] = ",".join("" if i in days else v for i, v in enumerate(week)) + ","  # 8번째(공휴일)는 비움 = 모름
+    fee = re.sub(r"[^0-9]", "", pick(r, "ADULT_CHRGE"))
+    if fee and int(fee) <= 100000:
+        x["fee"] = str(int(fee))
+    url = pick(r, "HOMEPAGE_URL")
+    if url:
+        x["url"] = url if url.startswith("http") else "http://" + url
+    rd = pick(r, "REFERENCE_DATE")[:7]
+    if re.fullmatch(r"20\d\d-\d\d", rd):
+        x["rd"] = rd
+    return [name, roman(name), pick(r, "RDNMADR", "LNMADR"), phone(r.get("OPER_PHONE_NUMBER") or r.get("PHONE_NUMBER")), x]
+
+
+def build_museums():
+    build_points("museum", "15017323", "박물관·미술관", museum_row, min_n=300)
+
+
 def build_parks():
     build_points("park", "15012890", "공원", park_row)
 
 
 def main():
     build_toilets()
+    build_museums()
     build_parks()
     try:  # 경찰서·ATM·대사관 (OpenStreetMap)
         import build_osm  # noqa: E402
