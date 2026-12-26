@@ -185,6 +185,7 @@ h1 { font-size: 17px; margin: 0; }
 .soon-tag { display: inline-block; margin-right: 6px; padding: 1px 7px; border-radius: 999px; background: #fff1d6; color: #8a4b00; font-size: 12px; font-weight: 700; vertical-align: 1px; }
 .er-tag { display: block; width: fit-content; max-width: 100%; margin-bottom: 3px; padding: 1px 8px; border-radius: 10px; white-space: normal; background: #fde8e8; color: #a61b1b; font-size: 12px; font-weight: 700; vertical-align: 1px; }
 .hours-note { color: var(--sub); font-size: 13px; }
+.atm-note { margin: 4px 16px 6px; padding: 8px 12px; border-radius: 10px; background: #fff6d6; color: #5c4a00; font-size: 13px; line-height: 1.45; }
 
 /* 지도를 못 불러왔을 때(12/23) */
 .map-note { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 450; width: min(86%, 340px); box-sizing: border-box; padding: 14px 16px; border-radius: 14px; background: #fff; box-shadow: 0 2px 14px rgba(0,0,0,.16); text-align: center; font-size: 14px; line-height: 1.45; word-break: keep-all; }
