@@ -255,6 +255,9 @@
     const one = (g) => chip(g, g === cur, short(g), groupIcon(g), hex, `role="tab" data-group="${g.id}"${members(g).length === 1 ? ` data-cat="${members(g)[0]}"` : ""}`);
     const more = chip(null, false, t("more"), "⋯", hex, 'id="moreBtn" aria-haspopup="dialog"');
     document.getElementById("cats").innerHTML = first.map(one).join("") + more;
+    // 긴 언어에서는 첫 줄이 넘친다 → 고른 것이 마지막 자리면 끝까지 밀어 보이게
+    const row = document.getElementById("cats");
+    row.scrollLeft = cur === first[FIRST - 1] ? row.scrollWidth : 0;
     const sub = document.getElementById("subcats"), m = cur ? members(cur) : [];
     sub.hidden = m.length < 2;
     sub.innerHTML = m.length < 2 ? "" : m.map((id) => chip(null, id === cat, t("cat_" + id), catById(id).icon, catById(id).hex, `data-cat="${id}"`)).join("");
