@@ -110,7 +110,6 @@
     m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
     m.once("load", () => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } });
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
-    m.on("load", applyMapLang);
     m.on("moveend", (e) => {
       if (query) return;
       keepList = !!e.pick && (keepList || !moveTimer); // 장소를 눌러 옮긴 것이면 보던 목록은 그대로
@@ -122,6 +121,7 @@
       mapState = "ok";
       clearTimeout(waitTimer); clearTimeout(noteTimer);
       drawMapNote(false);
+      applyMapLang();
       setupLayers();
       drawWalkRings();
       refresh();
@@ -163,7 +163,8 @@
     return ["coalesce", ...codes.map((c) => ["get", "name:" + c]), ["get", "name:en"], ["get", "name_en"], ["get", "name:latin"], ["get", "name"]];
   }
   function applyMapLang() {
-    if (!map.isStyleLoaded()) return;
+    // isStyleLoaded()는 지도 조각이나 핀 자료를 받는 동안 false라서, 그때 언어를 바꾸면 지도 글자가 그대로 남았다(12/26)
+    if (mapState !== "ok") return; // 지도가 준비되면 style.load에서 다시 불린다
     for (const l of map.getStyle().layers) {
       // 지명(name)을 쓰는 글자만 바꾼다. 도로 번호 표지판(ref)은 그대로 둔다
       if (l.type === "symbol" && l.layout && l.layout["text-field"] && JSON.stringify(l.layout["text-field"]).indexOf("name") >= 0) {
