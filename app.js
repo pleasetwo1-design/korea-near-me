@@ -508,6 +508,9 @@
     if (!meta && cat !== "events") { document.getElementById("list").innerHTML = ""; return; }
     if (mapState === "wait") return; // 지도가 준비되거나 못 받은 것이 정해지면 다시 불린다(최대 4초)
     paintColor(c.hex);
+    const atmNote = document.getElementById("atmNote");
+    atmNote.hidden = cat !== "atm";
+    atmNote.textContent = cat === "atm" ? "💳 " + t("atm_foreign") : "";
     let layer = cat;
     if (cat === "stay" && stayHome && meta.layers.homestay) layer = "homestay";
     if (query) return searchRefresh(my, c, layer);
@@ -934,6 +937,7 @@
       if (x.fee) extra += row(t("fee"), esc(x.fee));
       if (x.ds) extra += row(t("about"), esc(x.ds));
     }
+    if (p.cat.id === "atm") extra += `<div class="atm-note" style="margin:8px 0">💳 ${esc(t("atm_foreign"))}</div>`;
     if (hs && (x.w || x.o)) extra += `<div class="row hours-note">${esc(t("hours_note"))}${p.p && p.cat.id !== "toilet" ? " " + esc(t("call_first")) : ""}</div>`;
     else if (hs) extra += `<div class="row hours-note">${esc(t("hours_unknown"))}</div>`;
     const needTr = lang !== "ko" && (p.cat.id === "events" || p.cat.id === "food");

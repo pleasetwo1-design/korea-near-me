@@ -803,3 +803,20 @@ Object.assign(window.DEPT, {
   };
   for (const k in T) if (window.I18N[k]) window.I18N[k].loc_unsure = T[k];
 })();
+
+// 12/26 ATM 화면의 해외 카드 안내
+(function () {
+  const L = {
+    en: "Not every ATM accepts foreign cards. Look for a “Global ATM” sign and your card's logo (Visa, Mastercard, etc.).",
+    ko: "모든 ATM에서 해외 카드가 되는 것은 아닙니다. ‘Global ATM’ 표시와 내 카드 로고(Visa, Mastercard 등)를 확인하세요.",
+    ja: "すべてのATMで海外発行カードが使えるわけではありません。「Global ATM」の表示と、お持ちのカードのロゴ（Visa、Mastercardなど）を確認してください。",
+    "zh-CN": "并非所有ATM都支持境外银行卡。请确认是否有“Global ATM”标识以及您卡片的标志（Visa、Mastercard等）。",
+    "zh-TW": "並非所有ATM都支援海外發行的卡片。請確認是否有「Global ATM」標示，以及您卡片的標誌（Visa、Mastercard等）。",
+    es: "No todos los cajeros aceptan tarjetas extranjeras. Busque el cartel «Global ATM» y el logotipo de su tarjeta (Visa, Mastercard, etc.).",
+    fr: "Tous les distributeurs n’acceptent pas les cartes étrangères. Cherchez la mention « Global ATM » et le logo de votre carte (Visa, Mastercard, etc.).",
+    de: "Nicht jeder Geldautomat akzeptiert ausländische Karten. Achten Sie auf das Schild „Global ATM“ und das Logo Ihrer Karte (Visa, Mastercard usw.).",
+    pt: "Nem todos os caixas eletrônicos aceitam cartões estrangeiros. Procure a indicação “Global ATM” e o logotipo do seu cartão (Visa, Mastercard etc.).",
+    ru: "Не все банкоматы принимают иностранные карты. Ищите надпись «Global ATM» и логотип вашей карты (Visa, Mastercard и т. д.).",
+  };
+  for (const l in L) if (window.I18N[l]) window.I18N[l].atm_foreign = L[l];
+})();
