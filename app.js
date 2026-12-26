@@ -248,11 +248,12 @@
   }
   function drawMenu() {
     const list = groupList(), cur = groupOf(cat), hex = catById(cat).hex;
-    const first = list.slice(0, FIRST), inFirst = first.includes(cur);
+    // 지금 보는 분류가 첫 줄에 없으면 마지막 자리에 그것을 보여 준다
+    const first = list.slice(0, FIRST);
+    if (cur && !first.includes(cur)) first[FIRST - 1] = cur;
     const short = (g) => (g.id === "wifi" ? t("chip_wifi") : groupName(g)); // 첫 줄은 좁아서 짧게
     const one = (g) => chip(g, g === cur, short(g), groupIcon(g), hex, `role="tab" data-group="${g.id}"${members(g).length === 1 ? ` data-cat="${members(g)[0]}"` : ""}`);
-    // 지금 보는 분류가 첫 줄에 없으면 '더보기' 자리에 그 이름을 보여 준다
-    const more = chip(null, !inFirst, inFirst ? t("more") : groupName(cur), inFirst ? "⋯" : groupIcon(cur), hex, 'id="moreBtn" aria-haspopup="dialog"');
+    const more = chip(null, false, t("more"), "⋯", hex, 'id="moreBtn" aria-haspopup="dialog"');
     document.getElementById("cats").innerHTML = first.map(one).join("") + more;
     const sub = document.getElementById("subcats"), m = cur ? members(cur) : [];
     sub.hidden = m.length < 2;

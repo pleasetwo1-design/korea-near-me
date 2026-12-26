@@ -179,6 +179,8 @@ def build_points(layer, pk, label, row_fn, min_n=1000):
         except Exception as e:  # noqa: BLE001
             log(f"  !! 위치 바로잡기 실패: {e} - 기존 {label} 데이터를 그대로 둡니다.")
             return
+    if layer == "museum":  # 원본에 같은 곳이 두 줄씩 있음
+        items = list({(it[2].replace(" ", ""), round(it[0], 3), round(it[1], 3)): it for it in items}.values())
     for it in items:
         tiles[tile_key(it[0], it[1])].append(it)
     n = len(items)
@@ -312,7 +314,7 @@ def museum_row(r):
     if not name:
         return None
     x = {}
-    if "미술" in pick(r, "FCLTY_TYPE"):
+    if re.search(r"미술|갤러리|아트", pick(r, "FCLTY_TYPE") + name):
         x["art"] = 1
     a, b = _hhmm(r.get("WEEKDAY_OPER_OPEN_HHMM")), _hhmm(r.get("WEEKDAY_OPER_COLSE_HHMM"))
     ha, hb = _hhmm(r.get("HOLIDAY_OPER_OPEN_HHMM")), _hhmm(r.get("HOLIDAY_CLOSE_OPEN_HHMM"))
