@@ -940,7 +940,9 @@
         sub = w.range + " · " + (p.x.pl || p.a);
         if (w.on) badge = `<span class="now">${esc(t("now_on"))}</span>`;
       }
-      if (hasHours() && p.st.o === null) sub = t("hours_unknown") + " · " + sub; // 모르는 곳은 닫힌 것처럼 보이지 않게 글자로만
+      // 박물관은 요일별 자료가 없어도 운영 시간은 있다. 시간을 보여 주고 쉬는 날은 상세에서 보게 한다
+      if (cat === "museum" && p.st.o === null && p.x.hw) sub = p.x.hw + " · " + t("see_details") + " · " + sub;
+      else if (hasHours() && p.st.o === null) sub = t("hours_unknown") + " · " + sub; // 모르는 곳은 닫힌 것처럼 보이지 않게 글자로만
       const li = document.createElement("li");
       li.dataset.i = p.i;
       if (p.shut) li.classList.add("shut");
@@ -1178,7 +1180,7 @@
     }
     if (p.cat.id === "atm") extra += `<div class="atm-note" style="margin:8px 0">💳 ${esc(t("atm_foreign"))}</div>`;
     if (hs && (x.w || x.o)) extra += `<div class="row hours-note">${esc(t("hours_note"))}${p.p && p.cat.id !== "toilet" ? " " + esc(t("call_first")) : ""}</div>`;
-    else if (hs) extra += `<div class="row hours-note">${esc(t("hours_unknown"))}</div>`;
+    else if (hs && !(p.cat.id === "museum" && x.hw)) extra += `<div class="row hours-note">${esc(t("hours_unknown"))}</div>`;
     const needTr = lang !== "ko" && (p.cat.id === "events" || p.cat.id === "food" || p.cat.id === "museum");
     const trText = [p.n, x.ds || x.m || "", x.fee || ""].filter(Boolean).join("\n");
     const showCall = tel && p.cat.id !== "wifi" && p.cat.id !== "toilet";

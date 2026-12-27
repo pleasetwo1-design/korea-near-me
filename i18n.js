@@ -874,3 +874,4 @@ Object.entries({"en": "Wi-Fi", "ko": "와이파이", "ja": "Wi-Fi", "zh-CN": "Wi
   for (const l in L) if (window.I18N[l]) Object.assign(window.I18N[l], L[l]);
 })();
 Object.entries({"en": "Exhibit guide", "ko": "전시 해설", "ja": "展示解説", "zh-CN": "展品讲解", "zh-TW": "展品解說", "fr": "Guide des collections", "es": "Guía de la exposición", "pt": "Guia da exposição", "de": "Ausstellungsführer", "ru": "Путеводитель по экспозиции"}).forEach(([l, v]) => { if (window.I18N[l]) window.I18N[l].exhibit_guide = v; });
+Object.entries({"en": "see details", "ko": "쉬는 날은 상세에서", "ja": "詳細を確認", "zh-CN": "详情请看", "zh-TW": "詳情請看", "fr": "voir détails", "es": "ver detalles", "pt": "ver detalhes", "de": "Details ansehen", "ru": "см. подробно"}).forEach(([l, v]) => { if (window.I18N[l]) window.I18N[l].see_details = v; });
