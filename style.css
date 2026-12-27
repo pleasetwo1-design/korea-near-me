@@ -392,3 +392,5 @@ h1 { font-size: 22px; }
 .menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .menu-grid button { min-width: 0; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
 @media (max-width: 370px) { #lang { max-width: 78px; font-size: 12px; padding: 0 0 0 5px; } }
+/* 지도 출처가 펼쳐진 5초 동안은 '내 위치'를 위로 올려 가리지 않게 */
+.mapbox:has(.maplibregl-ctrl-attrib.maplibregl-compact-show) .locate { bottom: 62px; }

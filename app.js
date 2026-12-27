@@ -123,7 +123,7 @@
     map = m;
     // 출처는 왼쪽 아래 작은 ⓘ 버튼으로 접어 둔다(내 위치 버튼과 겹치지 않게). 문구는 지도 스타일이 주는 그대로.
     m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
-    m.once("load", () => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } });
+    m.once("load", () => setTimeout(() => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } }, 5000)); // 출처를 5초 보인 뒤 접음(법무 12/27)
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
     m.on("moveend", (e) => {
       if (query) return;
