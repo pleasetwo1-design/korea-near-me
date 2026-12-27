@@ -137,6 +137,7 @@
       clearTimeout(waitTimer); clearTimeout(noteTimer);
       drawMapNote(false);
       applyMapLang();
+      softMap(m);
       setupLayers();
       drawWalkRings();
       refresh();
@@ -476,6 +477,32 @@
   let shown = [];        // 지금 화면에 있는 장소 (목록과 같은 순서)
   let listN = PAGE;
   function setSrc(id, data) { const s = map.getSource(id); if (s) s.setData(data); }
+  // 12/27 새 디자인: 지도 자료는 그대로, 색만 옅게. 입체 건물·가게 표시·도로 번호는 뺀다
+  function softMap(m) {
+    const layers = ((m.getStyle && m.getStyle()) || {}).layers || [];
+    for (const l of layers) {
+      const id = l.id, src = l["source-layer"] || "";
+      const set = (k, v) => { try { m.setPaintProperty(id, k, v); } catch (e) { /* 모양 파일이 바뀌면 원래 색 */ } };
+      const hide = () => { try { m.setLayoutProperty(id, "visibility", "none"); } catch (e) { /* 무시 */ } };
+      if (l.type === "fill-extrusion" || src === "building" || id === "natural_earth" || /shield|one_way|^poi_r|airport|road_area_pattern|highway-name-(path|minor)|hatching|^boundary_3/.test(id)) hide();
+      else if (id === "poi_transit") { try { m.setFilter(id, ["all", m.getFilter(id) || ["all"], ["!=", ["get", "class"], "bus"]]); } catch (e) { hide(); } set("text-color", "#6f7fd0"); }
+      else if (l.type === "background") set("background-color", "#eef0f2");
+      else if (l.type === "fill" && src === "water") set("fill-color", "#b9dcf8");
+      else if (l.type === "fill" && (src === "park" || /wood|grass|cemetery|pitch|track/.test(id))) { set("fill-color", "#d6eed3"); set("fill-opacity", 0.9); }
+      else if (l.type === "fill" && (src === "landuse" || src === "landcover")) set("fill-color", "#eceef1");
+      else if (l.type === "line" && src === "waterway") set("line-color", "#b9dcf8");
+      else if (l.type === "line" && src === "park") hide();
+      else if (l.type === "line" && src === "transportation") {
+        if (/rail/.test(id)) set("line-color", "#d5d8e0");
+        else if (/path/.test(id)) set("line-color", "#f8f9fb");
+        else set("line-color", /casing/.test(id) ? "#dfe2e8" : "#ffffff");
+      } else if (l.type === "symbol" && src === "place") {
+        // 큰 도시·동네 이름은 넓게 볼 때만
+        try { m.setLayerZoomRange(id, l.minzoom || 0, 11); } catch (e) { /* 무시 */ }
+        set("text-color", "#6f7fd0"); set("text-halo-color", "#fff");
+      } else if (l.type === "symbol") { set("text-color", "#7282cf"); set("text-halo-color", "#fff"); set("icon-opacity", 0.55); }
+    }
+  }
   function setupLayers() {
     if (map.getSource("places")) return;
     map.addSource("places", { type: "geojson", data: EMPTY, cluster: true, clusterRadius: 44, clusterMaxZoom: 17 });
@@ -551,7 +578,7 @@
     g.scale(k, k);
     pinPath(g);
     g.lineWidth = 4; g.lineJoin = "round"; g.strokeStyle = "#fff"; g.stroke();
-    g.fillStyle = big ? "#16181d" : p.shut ? CLOSED_HEX : p.cat.hex; g.fill();
+    g.fillStyle = big ? "#16181d" : p.shut ? CLOSED_HEX : "#f2555a"; g.fill();
     if (PIN_DOT) { g.beginPath(); g.arc(16, 16, PIN_DOT, 0, Math.PI * 2); g.fillStyle = big ? "#ffd43b" : "#fff"; g.fill(); }
     if (p.shut && !big) g.globalAlpha = 0.6;
     g.font = "13px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#111";
