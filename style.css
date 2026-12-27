@@ -394,3 +394,5 @@ h1 { font-size: 22px; }
 @media (max-width: 370px) { #lang { max-width: 78px; font-size: 12px; padding: 0 0 0 5px; } }
 /* 지도 출처가 펼쳐진 5초 동안은 '내 위치'를 위로 올려 가리지 않게 */
 .mapbox:has(.maplibregl-ctrl-attrib.maplibregl-compact-show) .locate { bottom: 62px; }
+/* SOS 누르는 곳 44px(기획 12/27) */
+.top .sos-btn { height: 44px; min-height: 44px; }
