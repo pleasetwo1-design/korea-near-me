@@ -118,9 +118,13 @@
       m = new maplibregl.Map({
         container: "map", style: MAP_STYLE,
         center: [c.lng, c.lat], zoom: 14, maxZoom: 18.5, attributionControl: false,
+        // 지도는 늘 위에서 똑바로(사장님 12/27): 오른쪽 단추·Ctrl 끌기, 두 손가락 밀기의 기울이기와 돌리기를 끔
+        dragRotate: false, pitchWithRotate: false, touchPitch: false, maxPitch: 0,
       });
     } catch (e) { mapFail(); return; } // 지도를 못 그리는 기기(WebGL 없음)
     map = m;
+    m.touchZoomRotate.disableRotation(); // 두 손가락 확대는 그대로
+    m.keyboard.disableRotation();
     // 출처는 왼쪽 아래 작은 ⓘ 버튼으로 접어 둔다(내 위치 버튼과 겹치지 않게). 문구는 지도 스타일이 주는 그대로.
     m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
     m.once("load", () => setTimeout(() => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } }, 5000)); // 출처를 5초 보인 뒤 접음(법무 12/27)
