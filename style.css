@@ -384,3 +384,11 @@ h1 { font-size: 22px; }
 .top { gap: 6px; }
 .top::after { width: 170px; height: 70px; opacity: 1; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 170 70'%3E%3Cpath fill='%23b5d0f6' d='M0 56C18 54 30 42 48 44 62 30 80 26 94 30 104 24 122 24 132 34 148 34 156 44 170 46V70H0Z'/%3E%3Cpath fill='%237fa3df' d='M111 0h2v10h3v3h-2v3h4v4h-2l1 3h-10l1-3h-2v-4h4v-3h-2v-3h3zM109 23h6l2 12h-10zM62 36l6-5 5 4 4-8 6 2v7l8-6 8 5v-5h6v8l6-4 7 6H60z'/%3E%3C/svg%3E") no-repeat right top / contain; }
 @media (max-height: 679px) { .top::after { width: 120px; height: 48px; } }
+/* 좁은 화면 */
+#cats .chip b.wrap { hyphens: auto; -webkit-hyphens: auto; line-height: 1.05; }
+#cats .chip b { letter-spacing: -0.2px; }
+@media (max-width: 370px) { h1 { font-size: 17px; } h1::after { width: 12px; height: 15px; right: -3px; } .brand { min-width: 80px; } .top { padding-left: 12px; padding-right: 10px; gap: 4px; } .top-actions { gap: 4px; } #cats { gap: 4px; padding-left: 8px; padding-right: 8px; } .help-btn { max-width: 80px; } }
+@media (max-width: 340px) { h1 { font-size: 16px; } .help-btn { width: 40px; max-width: 40px; padding: 0; font-size: 0; text-overflow: clip; } .help-btn::before { content: "💬"; font-size: 16px; } #cats .chip b { letter-spacing: -0.4px; } }
+.menu-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.menu-grid button { min-width: 0; hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
+@media (max-width: 370px) { #lang { max-width: 78px; font-size: 12px; padding: 0 0 0 5px; } }

@@ -282,7 +282,7 @@
     for (const b of document.querySelectorAll("#cats .chip b")) {
       b.classList.remove("wrap"); b.style.fontSize = "";
       const room = b.parentNode.clientWidth - 4;
-      for (let f = 11; f >= 8.5 && b.scrollWidth > room; f -= 0.5) b.style.fontSize = f + "px";
+      for (let f = 11; f >= 8 && b.scrollWidth > room; f -= 0.5) b.style.fontSize = f + "px";
       if (b.scrollWidth > room) b.classList.add("wrap");
     }
   }
