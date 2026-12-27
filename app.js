@@ -439,9 +439,21 @@
     const id = layer + "/" + key;
     if (!tileCache[id]) {
       tileCache[id] = fetch("data/" + id + ".json").then((r) => (r.ok ? r.json() : [])).catch(() => [])
+        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : rows))
         .then((rows) => (tileCache[id] = rows));
     }
     return Promise.resolve(tileCache[id]);
+  }
+  // 박물관의 관광공사 공식 영문 이름(있는 곳만). 목록·지도 핀·검색에 함께 쓴다
+  let museumNames = null;
+  function addMuseumNames(rows) {
+    if (!museumNames) museumNames = fetch("data/museum_text/names.json").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .catch(() => { museumNames = null; return {}; });
+    return museumNames.then((v) => rows.map((r) => {
+      const off = v[r[2] + "|" + +r[0] + "|" + +r[1]];
+      if (off) r[6] = Object.assign({}, r[6], { nm: Object.assign({}, r[6] && r[6].nm, { off }) });
+      return r;
+    }));
   }
   function loadEvents() {
     if (!events) {
@@ -841,10 +853,36 @@
     if (lang === "ko" || p.cat.id === "events") return p.n;
     const nm = p.x && p.x.nm;
     if (nm) {
-      const z = lang === "zh-CN" ? nm["zh-Hans"] || nm.zh : lang === "zh-TW" ? nm["zh-Hant"] || nm.zh : nm[lang];
-      if (z || nm.en) return z || nm.en;
+      const z = lang === "zh-CN" ? nm["zh-Hans"] || nm.zh : lang === "zh-TW" ? nm["zh-Hant"] || nm.zh : lang === "en" ? nm.off || nm.en : nm[lang];
+      if (z || nm.off || nm.en) return z || nm.off || nm.en;
     }
     return p.r ? p.r : p.n;
+  }
+  // 박물관 쉬는 날: 자주 나오는 말만 바꾼다. 모르는 말이 하나라도 있으면 원문 그대로,
+  // 괄호 속 예외 설명이 있으면 바꾼 글 아래에 원문도 보여 준다
+  const CL_DAYS = "일월화수목금토";
+  function closedDays(ko) {
+    if (lang === "ko") return esc(ko);
+    let note = false;
+    const body = ko.replace(/\(당일\)/g, "당일").replace(/명절\s*\([^)]*\)/g, "명절").replace(/\([^()]*\)/g, () => { note = true; return ""; });
+    const out = [], day = (o) => new Date(2023, 0, o).toLocaleDateString(lang, { weekday: "long" }); // 2023-01-01은 일요일
+    for (const raw of body.split(/[+,·/\n]|\s및\s/)) {
+      const w = raw.replace(/\s+/g, "").replace(/휴관일?$/, "");
+      if (!w) continue;
+      let m;
+      if ((m = w.match(/^(?:매주)?([일월화수목금토])(?:요일)?$/))) out.push(day(1 + CL_DAYS.indexOf(m[1])));
+      else if (/^(1월1일|1\.1\.?|신정)(당일)?$/.test(w)) out.push(new Date(2023, 0, 1).toLocaleDateString(lang, { month: "long", day: "numeric" }));
+      else if ((m = w.match(/^(설날?추석|설날?|추석|명절)(당일|날|연휴)?$/))) {
+        const long = m[2] === "연휴" ? "_h" : "";
+        if (m[1] !== "추석") out.push(t("cl_seollal" + long));
+        if (!/^설날?$/.test(m[1])) out.push(t("cl_chuseok" + long));
+      } else if (/^(법정|관공서|국정)?공휴일$/.test(w)) out.push(t("cl_ph"));
+      else if (/^(매주)?주말$/.test(w)) out.push(t("cl_weekend"));
+      else if (w === "연중무휴") out.push(t("cl_none"));
+      else return esc(ko);
+    }
+    if (!out.length) return esc(ko);
+    return esc([...new Set(out)].join(" · ")) + (note ? `<small class="cl-orig">${esc(ko)}</small>` : "");
   }
   function fmtDate(iso) {
     try {
@@ -1127,7 +1165,7 @@
     } else if (p.cat.id === "museum") {
       if (x.hw) extra += row(t("open_hours"), esc(x.hw) + tag);
       if (x.he) extra += row(t("hol_hours"), esc(x.he));
-      if (x.cl) extra += row(t("closed_days"), esc(x.cl));
+      if (x.cl) extra += row(t("closed_days"), closedDays(x.cl));
       if (x.fee) extra += row(t("fee"), x.fee === "0" ? esc(t("free")) : esc(x.fee) + "₩");
       if (x.rd) extra += row(t("record_date"), esc(x.rd));
     } else if (p.cat.id === "events") {
@@ -1158,6 +1196,7 @@
       <span class="badge" style="background:${p.cat.hex}">${esc(typeLabel(p))}</span>
       <h2>${esc(title(p))}</h2>
       ${title(p) !== p.n && !noBankAtm(p) ? `<div class="ko">${esc(p.n)}</div>` : ""}
+      ${p.cat.id === "museum" ? `<button type="button" class="mu-jump" id="muJump" hidden>🎧 ${esc(t("audio_guide"))} ↓</button>` : ""}
       <div class="row">${esc(p.a)}</div>
       ${extra}
       ${p.cat.id === "toilet" ? `<div id="toiletBox" class="toilet-box" hidden></div>` : ""}
@@ -1331,9 +1370,11 @@
     const tag = (l) => (l === at ? "" : ` <small>(${esc((LANGS.find((x) => x[0] === l) || [l, l])[1])})</small>`);
     const story = (s) => `<details><summary>${esc(s.t || "")}</summary><p>${esc(s.s)}</p>${s.a && /^https:/.test(s.a) ? `<audio controls preload="none" src="${esc(s.a)}"></audio>` : ""}</details>`;
     box.innerHTML = (desc ? `<h3>${esc(t("about_museum"))}${tag(a.d ? own : "en")}</h3><p class="mu-desc">${esc(desc)}</p><button type="button" class="mu-more">${esc(t("read_more"))}</button>` : "")
-      + (stories.length ? `<h3>🎧 ${esc(t("audio_guide"))}${tag(a.g ? own : "en")}</h3><p class="mu-note">${esc(t("exhibit_note"))}</p>${stories.slice(0, 5).map(story).join("")}${stories.length > 5 ? `<div class="mu-rest" hidden>${stories.slice(5).map(story).join("")}</div><button type="button" class="mu-all">${esc(t("show_more"))} (${stories.length - 5})</button>` : ""}` : "")
+      + (stories.length ? `<h3 class="mu-audio">🎧 ${esc(t("audio_guide"))}${tag(a.g ? own : "en")}</h3><p class="mu-note">${esc(t("exhibit_note"))}</p>${stories.slice(0, 5).map(story).join("")}${stories.length > 5 ? `<div class="mu-rest" hidden>${stories.slice(5).map(story).join("")}</div><button type="button" class="mu-all">${esc(t("show_more"))} (${stories.length - 5})</button>` : ""}` : "")
       + `<p class="mu-note">${esc(t("kto_src"))} (2026-12-27)</p>`;
     box.hidden = false;
+    const jump = document.getElementById("muJump");
+    if (jump && stories.length) { jump.hidden = false; jump.onclick = () => box.querySelector(".mu-audio").scrollIntoView({ block: "start", behavior: "smooth" }); }
     const d = box.querySelector(".mu-desc"), m = box.querySelector(".mu-more");
     if (d) { if (d.scrollHeight <= d.clientHeight + 2) m.remove(); else m.onclick = () => { d.classList.add("open"); m.remove(); }; }
     const all = box.querySelector(".mu-all");

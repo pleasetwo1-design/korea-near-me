@@ -412,3 +412,7 @@ h1 { font-size: 22px; }
 .museum-box details[open] summary::before { content: "▾"; }
 .museum-box audio { width: 100%; margin: 4px 0 10px; }
 .museum-box .mu-note { font-size: 12px; color: var(--sub); }
+.cl-orig { display: block; color: var(--sub); font-size: 12px; }
+.mu-jump { display: inline-flex; align-items: center; min-height: 40px; margin: 4px 0 8px; padding: 0 16px; border: 1.5px solid var(--blue); border-radius: 999px; background: none; color: var(--blue); font: inherit; font-weight: 700; cursor: pointer; }
+.mu-jump[hidden] { display: none; }
+.museum-box .mu-audio { scroll-margin-top: 56px; }

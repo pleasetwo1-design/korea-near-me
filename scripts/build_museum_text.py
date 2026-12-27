@@ -144,6 +144,10 @@ def main():
         if v:
             with open(os.path.join(ROOT, "museum_text", lang + ".json"), "w", encoding="utf-8") as f:
                 json.dump(v, f, ensure_ascii=False, separators=(",", ":"))
+    # 화면의 이름 표시·검색용 공식 영문 이름
+    if out.get("en"):
+        with open(os.path.join(ROOT, "museum_text", "names.json"), "w", encoding="utf-8") as f:
+            json.dump({k: v["t"] for k, v in out["en"].items() if v.get("t")}, f, ensure_ascii=False, separators=(",", ":"))
 
 
 if __name__ == "__main__":
