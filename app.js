@@ -1196,7 +1196,7 @@
       <span class="badge" style="background:${p.cat.hex}">${esc(typeLabel(p))}</span>
       <h2>${esc(title(p))}</h2>
       ${title(p) !== p.n && !noBankAtm(p) ? `<div class="ko">${esc(p.n)}</div>` : ""}
-      ${p.cat.id === "museum" ? `<button type="button" class="mu-jump" id="muJump" hidden>🎧 ${esc(t("audio_guide"))} ↓</button>` : ""}
+      ${p.cat.id === "museum" ? `<button type="button" class="mu-jump" id="muJump" hidden></button>` : ""}
       <div class="row">${esc(p.a)}</div>
       ${extra}
       ${p.cat.id === "toilet" ? `<div id="toiletBox" class="toilet-box" hidden></div>` : ""}
@@ -1367,14 +1367,16 @@
     const a = mine.get(key) || {}, b = en.get(key) || {};
     const desc = a.d || b.d || "", stories = a.g || b.g || [];
     if (!desc && !stories.length) return;
+    // 음성 파일이 하나도 없는 곳(국립중앙박물관 등)은 '오디오'라고 하지 않는다
+    const guide = stories.some((x) => x.a) ? "🎧 " + t("audio_guide") : "📖 " + t("exhibit_guide");
     const tag = (l) => (l === at ? "" : ` <small>(${esc((LANGS.find((x) => x[0] === l) || [l, l])[1])})</small>`);
     const story = (s) => `<details><summary>${esc(s.t || "")}</summary><p>${esc(s.s)}</p>${s.a && /^https:/.test(s.a) ? `<audio controls preload="none" src="${esc(s.a)}"></audio>` : ""}</details>`;
     box.innerHTML = (desc ? `<h3>${esc(t("about_museum"))}${tag(a.d ? own : "en")}</h3><p class="mu-desc">${esc(desc)}</p><button type="button" class="mu-more">${esc(t("read_more"))}</button>` : "")
-      + (stories.length ? `<h3 class="mu-audio">🎧 ${esc(t("audio_guide"))}${tag(a.g ? own : "en")}</h3><p class="mu-note">${esc(t("exhibit_note"))}</p>${stories.slice(0, 5).map(story).join("")}${stories.length > 5 ? `<div class="mu-rest" hidden>${stories.slice(5).map(story).join("")}</div><button type="button" class="mu-all">${esc(t("show_more"))} (${stories.length - 5})</button>` : ""}` : "")
+      + (stories.length ? `<h3 class="mu-audio">${esc(guide)}${tag(a.g ? own : "en")}</h3><p class="mu-note">${esc(t("exhibit_note"))}</p>${stories.slice(0, 5).map(story).join("")}${stories.length > 5 ? `<div class="mu-rest" hidden>${stories.slice(5).map(story).join("")}</div><button type="button" class="mu-all">${esc(t("show_more"))} (${stories.length - 5})</button>` : ""}` : "")
       + `<p class="mu-note">${esc(t("kto_src"))} (2026-12-27)</p>`;
     box.hidden = false;
     const jump = document.getElementById("muJump");
-    if (jump && stories.length) { jump.hidden = false; jump.onclick = () => box.querySelector(".mu-audio").scrollIntoView({ block: "start", behavior: "smooth" }); }
+    if (jump && stories.length) { jump.textContent = guide + " ↓"; jump.hidden = false; jump.onclick = () => box.querySelector(".mu-audio").scrollIntoView({ block: "start", behavior: "smooth" }); }
     const d = box.querySelector(".mu-desc"), m = box.querySelector(".mu-more");
     if (d) { if (d.scrollHeight <= d.clientHeight + 2) m.remove(); else m.onclick = () => { d.classList.add("open"); m.remove(); }; }
     const all = box.querySelector(".mu-all");
