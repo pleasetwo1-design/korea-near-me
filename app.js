@@ -208,12 +208,17 @@
     document.getElementById("tagline").textContent = t("tagline");
     document.getElementById("q").placeholder = t("search_short");
     document.getElementById("q").setAttribute("aria-label", t("search_ph"));
-    document.getElementById("locate").textContent = "◎ " + t("near_me");
+    document.getElementById("locate").textContent = t("near_me");
     document.getElementById("helpBtn").textContent = "💬 " + t("help_btn");
+    // 긴 말(러시아어 등)은 단추를 그림만 남기고, 읽어 주는 이름은 그대로 둔다
+    const hb = document.getElementById("helpBtn");
+    hb.setAttribute("aria-label", t("help_btn"));
+    if (hb.scrollWidth > hb.clientWidth) hb.textContent = "💬";
     document.getElementById("sosBtn").textContent = "🚨 SOS";
     if (typeof drawWalkRings === "function" && me) drawWalkRings();
     document.getElementById("gnoteText").textContent = t("gmap_note");
     document.getElementById("gnoteOk").textContent = t("ok");
+    document.getElementById("gnote").classList.remove("open");
     document.getElementById("gnote").hidden = store.get("knm-gnote") === "1";
     document.getElementById("source").textContent = t("source");
     if (meta) document.getElementById("updated").textContent = " · " + t("updated") + " " + meta.updated;
@@ -230,7 +235,32 @@
     drawMenu();
   }
 
-  const groupIcon = (g) => g.icon || catById(g.m[0]).icon;
+  // ---------- 아이콘(12/27 새 디자인) ----------
+  const svg = (body) => `<svg class="ic" viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
+  const person = (x, skirt) => `<circle cx="${x}" cy="8" r="5"/>` + (skirt
+    ? `<path d="M${x - 4} 15h8l5 16h-5v13h-3.5V31h-1v13H${x - 4}V31h-4z"/>`
+    : `<path d="M${x - 7} 15h14v16h-3v13h-3.5V31h-1v13H${x - 4}V31h-3z"/>`);
+  const ICO = {
+    toilet: svg(`<g fill="#2f7df0">${person(14)}${person(34, true)}</g>`),
+    pharmacy: svg('<path fill="#1faa53" d="M18 5h12v13h13v12H30v13H18V30H5V18h13z"/>'),
+    medical: svg('<path fill="#dfe6f7" d="M5 44V20h10v-6h18v6h10v24z"/><path fill="#b9c6ea" d="M5 24h10v20H5zM33 24h10v20H33z"/><path fill="#5b8def" d="M19 32h10v12H19z"/><circle cx="24" cy="13" r="10" fill="#fff"/><path fill="#e5383b" d="M21 6h6v4h4v6h-4v4h-6v-4h-4v-6h4z"/>'),
+    wifi: svg('<g fill="none" stroke="#2f7df0" stroke-width="5.5" stroke-linecap="round"><path d="M5 19a27 27 0 0 1 38 0"/><path d="M12 27a17 17 0 0 1 24 0"/><path d="M19 34a7 7 0 0 1 10 0"/></g><circle cx="24" cy="41" r="4" fill="#2f7df0"/>'),
+    more: svg('<g fill="#4a39b8"><circle cx="9" cy="24" r="5"/><circle cx="24" cy="24" r="5"/><circle cx="39" cy="24" r="5"/></g>'),
+    atm: svg('<rect x="4" y="10" width="40" height="28" rx="5" fill="#6c5ce7"/><path fill="#fff" d="M4 17h40v6H4z"/><rect x="9" y="28" width="12" height="5" rx="1.5" fill="#ffd166"/>'),
+    stay: svg('<path fill="#8e4ec6" d="M5 10h5v17h33a1 1 0 0 1 1 1v14h-5v-6H10v6H5z"/><circle cx="18" cy="20" r="5" fill="#8e4ec6"/><path fill="#b78be0" d="M26 16h11a7 7 0 0 1 7 7v2H26z"/>'),
+    see: svg('<path fill="#7048e8" d="M4 13h40v8a4 4 0 0 0 0 8v8H4v-8a4 4 0 0 0 0-8z"/><path fill="#fff" d="m24 17 2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.7 5.4-.7z"/>'),
+    events: svg('<path fill="#d6409f" d="m6 43 10-28 18 18z"/><g fill="#ffb703"><circle cx="30" cy="10" r="3.5"/><circle cx="41" cy="22" r="3"/><circle cx="39" cy="8" r="2.5"/></g><path fill="none" stroke="#2f7df0" stroke-width="3" stroke-linecap="round" d="M24 19c2-6 8-3 9-9M30 27c5-4 8 1 13-3"/>'),
+    museum: svg('<path fill="#7048e8" d="M24 5 44 16v4H4v-4zM8 23h6v15H8zm13 0h6v15h-6zm13 0h6v15h-6zM4 40h40v5H4z"/>'),
+    safety: svg('<path fill="#2b5fc7" d="M24 4 42 10v13c0 11-8 18-18 21C14 41 6 34 6 23V10z"/><path fill="#fff" d="m24 14 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>'),
+    police: svg('<path fill="#2b5fc7" d="M24 4 42 10v13c0 11-8 18-18 21C14 41 6 34 6 23V10z"/><path fill="#fff" d="m24 14 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>'),
+    embassy: svg('<path fill="#54627a" d="M9 4h4v40H9z"/><path fill="#e5484d" d="M13 7h27l-6 9 6 9H13z"/>'),
+    park: svg('<path fill="#1f9d55" d="M24 4 38 23h-6l10 13H6l10-13h-6z"/><path fill="#8a5a2b" d="M21 36h6v9h-6z"/>'),
+    food: svg('<g fill="#f08c00"><path d="M11 4h3v13h3V4h3v13h3V4h3v14c0 4-2 6-5 7v19h-5V25c-3-1-5-3-5-7z"/><path d="M38 4v40h-5V30h-4V14c0-6 4-10 9-10z"/></g>'),
+  };
+  const catIcon = (id) => ICO[id] || catById(id).icon;
+  const PIN_SVG = '<svg class="at" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a8 8 0 0 0-8 8c0 6 8 12 8 12s8-6 8-12a8 8 0 0 0-8-8zm0 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>';
+
+  const groupIcon = (g) => ICO[g.id] || g.icon || catById(g.m[0]).icon;
   const members = (g) => g.m.filter((id) => availableCats().some((c) => c.id === id));
   const groupOf = (id) => GROUPS.find((g) => g.m.includes(id));
   // 묶음 단추는 안에 하나만 있으면 그 이름을 그대로 쓴다
@@ -243,9 +273,19 @@
     return GROUPS.filter((g) => members(g).length).sort((a, b) => rank(a) - rank(b));
   }
   function chip(g, on, label, icon, hex, attr) {
-    return `<button class="chip" type="button" ${attr} aria-selected="${on}" style="${on ? "background:" + hex + ";border-color:" + hex : ""}">
-        <span aria-hidden="true">${icon}</span>${esc(label)}</button>`;
+    return `<button class="chip" type="button" ${attr} aria-selected="${on}" style="--c:${hex}">
+        <span aria-hidden="true">${icon}</span><b>${esc(label)}</b></button>`;
   }
+  // 긴 말은 글씨를 줄여 한 줄에, 그래도 안 되면 두 줄
+  function fitTiles() {
+    for (const b of document.querySelectorAll("#cats .chip b")) {
+      b.classList.remove("wrap"); b.style.fontSize = "";
+      const room = b.parentNode.clientWidth - 4;
+      for (let f = 11; f >= 8.5 && b.scrollWidth > room; f -= 0.5) b.style.fontSize = f + "px";
+      if (b.scrollWidth > room) b.classList.add("wrap");
+    }
+  }
+  window.addEventListener("resize", fitTiles);
   function drawMenu() {
     const list = groupList(), cur = groupOf(cat), hex = catById(cat).hex;
     // 지금 보는 분류가 첫 줄에 없으면 마지막 자리에 그것을 보여 준다
@@ -253,14 +293,12 @@
     if (cur && !first.includes(cur)) first[FIRST - 1] = cur;
     const short = (g) => (g.id === "wifi" ? t("chip_wifi") : groupName(g)); // 첫 줄은 좁아서 짧게
     const one = (g) => chip(g, g === cur, short(g), groupIcon(g), hex, `role="tab" data-group="${g.id}"${members(g).length === 1 ? ` data-cat="${members(g)[0]}"` : ""}`);
-    const more = chip(null, false, t("more"), "⋯", hex, 'id="moreBtn" aria-haspopup="dialog"');
+    const more = chip(null, false, t("more"), ICO.more, hex, 'id="moreBtn" aria-haspopup="dialog"');
     document.getElementById("cats").innerHTML = first.map(one).join("") + more;
-    // 긴 언어에서는 첫 줄이 넘친다 → 고른 것이 마지막 자리면 끝까지 밀어 보이게
-    const row = document.getElementById("cats");
-    row.scrollLeft = cur === first[FIRST - 1] ? row.scrollWidth : 0;
+    fitTiles();
     const sub = document.getElementById("subcats"), m = cur ? members(cur) : [];
     sub.hidden = m.length < 2;
-    sub.innerHTML = m.length < 2 ? "" : m.map((id) => chip(null, id === cat, t("cat_" + id), catById(id).icon, catById(id).hex, `data-cat="${id}"`)).join("");
+    sub.innerHTML = m.length < 2 ? "" : m.map((id) => chip(null, id === cat, t("cat_" + id), catIcon(id), catById(id).hex, `data-cat="${id}"`)).join("");
   }
   function setCat(id) {
     if (!id || id === cat) return false;
@@ -446,7 +484,7 @@
     for (const [src, countExpr] of [["places", ["get", "point_count"]], ["grid", ["get", "count"]]]) {
       const filt = src === "places" ? ["has", "point_count"] : ["all"];
       map.addLayer({ id: src + "-group", type: "circle", source: src, filter: filt, paint: {
-        "circle-color": "#8e4ec6", "circle-opacity": 0.9, "circle-stroke-color": "#fff", "circle-stroke-width": 2.5,
+        "circle-color": "#f2555a", "circle-opacity": 0.9, "circle-stroke-color": "#fff", "circle-stroke-width": 2.5,
         "circle-radius": ["step", countExpr, 15, 10, 18, 50, 22, 200, 27, 1000, 32] } });
       map.addLayer({ id: src + "-count", type: "symbol", source: src, filter: filt, layout: {
         "text-field": src === "places" ? ["get", "point_count_abbreviated"] : ["to-string", ["get", "label"]],
@@ -488,6 +526,7 @@
     }
   }
   function paintColor(hex) {
+    hex = "#f2555a"; // 12/27 새 디자인: 묶음 핀은 분류와 상관없이 코랄
     for (const id of ["places-group", "grid-group"]) if (map.getLayer(id)) map.setPaintProperty(id, "circle-color", hex);
   }
   // ---------- 핀 그림(12/25 사장님): 직접 그린 모양. 종류마다 한 번만 그려 두고 같은 그림을 쓴다 ----------
@@ -808,6 +847,7 @@
       document.getElementById("stayToggle").onclick = () => { stayHome = !stayHome; refresh(); };
     } else box.hidden = true;
     drawOpenBtn();
+    if (!subset) drawNear(items[0]);
     ul.innerHTML = "";
     if (!items.length) {
       ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : openOnly && hasHours() ? "open_none" : "no_results"))}</li>`;
@@ -839,8 +879,8 @@
       li.dataset.i = p.i;
       if (p.shut) li.classList.add("shut");
       badge = `<span class="st">${stateTag(p)}</span>` + badge;
-      li.innerHTML = `<span class="num" style="background:${p.shut ? CLOSED_HEX : c.hex}">${c.icon}</span>
-        <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
+      li.innerHTML = `<span class="num">${catIcon(cat)}</span>
+        <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${PIN_SVG}${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
         <span class="li-dist">${fmtDist(p.d)}</span>`;
       li.addEventListener("click", () => { select(p); openDetail(p); });
       ul.appendChild(li);
@@ -853,6 +893,16 @@
       ul.appendChild(more);
     } else if (!subset) unknownBtn(ul);
   }
+  // 가장 가까운 곳 한 장. 없을 때도 자리는 지킨다(지도 크기가 바뀌면 '화면 안의 곳'이 달라짐)
+  let nearP = null;
+  function drawNear(p) {
+    const b = document.getElementById("nearCard");
+    nearP = p || null;
+    b.classList.toggle("none", !p);
+    b.innerHTML = p ? `<span class="near-ic">${catIcon(cat)}</span>
+      <span class="near-main"><span class="near-name">${stateTag(p)}${esc(title(p))}</span><span class="near-dist">${PIN_SVG}${fmtDist(p.d)}</span></span><span class="chev" aria-hidden="true"></span>` : "";
+  }
+  document.getElementById("nearCard").addEventListener("click", () => { if (nearP) { select(nearP); openDetail(nearP); } });
   function unknownBtn(ul) {
     if (!unknownRows.length) return;
     const li = document.createElement("li");
@@ -1205,6 +1255,7 @@
   }
   document.getElementById("sosBtn").addEventListener("click", openSos);
   document.getElementById("savedBtn").addEventListener("click", openSaved);
+  document.getElementById("gnoteText").addEventListener("click", () => document.getElementById("gnote").classList.toggle("open"));
   document.getElementById("gnoteOk").addEventListener("click", () => {
     store.set("knm-gnote", "1");
     document.getElementById("gnote").hidden = true;
