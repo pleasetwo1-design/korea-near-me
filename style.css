@@ -396,3 +396,19 @@ h1 { font-size: 22px; }
 .mapbox:has(.maplibregl-ctrl-attrib.maplibregl-compact-show) .locate { bottom: 62px; }
 /* SOS 누르는 곳 44px(기획 12/27) */
 .top .sos-btn { height: 44px; min-height: 44px; }
+/* 안내 띠: 짧은 문장을 두 줄까지 다 보여 줌 */
+.gnote span { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+/* 박물관 설명·오디오 해설 */
+.museum-box { margin: 12px 0; font-size: 14px; line-height: 1.55; }
+.museum-box h3 { margin: 14px 0 6px; font-size: 15px; color: var(--blue); }
+.museum-box h3 small { font-weight: 500; color: var(--sub); }
+.museum-box p { margin: 0 0 6px; white-space: pre-line; overflow-wrap: anywhere; }
+.mu-desc { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; }
+.mu-desc.open { display: block; }
+.mu-more, .mu-all { min-height: 44px; padding: 0 4px; border: 0; background: none; color: var(--blue); font-weight: 700; cursor: pointer; }
+.museum-box details { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; margin: 6px 0; background: #fff; }
+.museum-box summary { min-height: 44px; display: flex; align-items: center; gap: 8px; font-weight: 700; cursor: pointer; }
+.museum-box summary::before { content: "▸"; color: var(--blue); }
+.museum-box details[open] summary::before { content: "▾"; }
+.museum-box audio { width: 100%; margin: 4px 0 10px; }
+.museum-box .mu-note { font-size: 12px; color: var(--sub); }

@@ -874,7 +874,8 @@
       document.getElementById("stayToggle").onclick = () => { stayHome = !stayHome; refresh(); };
     } else box.hidden = true;
     drawOpenBtn();
-    if (!subset) drawNear(items[0]);
+    // 약국·병원은 문 연 곳 가운데 가장 가까운 곳 먼저(기획 12/27). 없으면 그냥 가장 가까운 곳
+    if (!subset) drawNear(((cat === "pharmacy" || cat === "medical") && shown.find((p) => p.st && p.st.o === true)) || items[0]);
     ul.innerHTML = "";
     if (!items.length) {
       ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : openOnly && hasHours() ? "open_none" : "no_results"))}</li>`;
@@ -1160,6 +1161,7 @@
       <div class="row">${esc(p.a)}</div>
       ${extra}
       ${p.cat.id === "toilet" ? `<div id="toiletBox" class="toilet-box" hidden></div>` : ""}
+      ${p.cat.id === "museum" ? `<div id="museumBox" class="museum-box" hidden></div>` : ""}
       <div class="btns">
         ${showCall ? `<a class="btn primary wide" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}</a>` : ""}
         <a class="btn two" href="${naver}" target="_blank" rel="noopener"><span>🔎 Naver Map</span><small>${esc(t("find_addr"))}</small></a>
@@ -1182,6 +1184,7 @@
     document.getElementById("detail").hidden = false;
     showPicked(p);
     if (p.cat.id === "toilet") drawToilet(p);
+    if (p.cat.id === "museum") drawMuseum(p);
     document.getElementById("btnClose").onclick = document.getElementById("btnX").onclick = closeDetail;
     document.getElementById("btnDriver").onclick = () => openDriver(p);
     document.getElementById("btnSave").onclick = (ev) => { toggleSaved(p); ev.currentTarget.textContent = isSaved(p) ? "★ " + t("saved") : "☆ " + t("save"); };
@@ -1307,6 +1310,36 @@
   }
   // ---------- 누른 곳을 안내 창에 가리지 않는 지도 부분의 가운데로(12/25 사장님) ----------
   let cardWatch = null;
+  // ---------- 박물관 설명·오디오 해설(한국관광공사, 서버가 미리 받아 둔 파일) ----------
+  // 영·일·중(간체)만 있음. 다른 말은 영어를 보여 준다. 설명 화면을 열 때만 불러온다
+  const museumText = {};
+  function loadMuseum(l) {
+    if (!museumText[l]) museumText[l] = fetch("data/museum_text/" + l + ".json").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((v) => new Map(Object.entries(v).map(([k, e]) => { const [n, a, o] = k.split("|"); return [n + "|" + +a + "|" + +o, e]; })))
+      .catch(() => { delete museumText[l]; return new Map(); });
+    return museumText[l];
+  }
+  async function drawMuseum(p) {
+    if (lang === "ko") return;
+    const at = lang, own = at === "ja" ? "ja" : at.startsWith("zh") ? "zh-CN" : "en", key = p.n + "|" + +p.lat + "|" + +p.lon;
+    const [mine, en] = await Promise.all([loadMuseum(own), loadMuseum("en")]);
+    const box = document.getElementById("museumBox");
+    if (!box || picked !== p || lang !== at) return; // 그 사이 다른 곳을 열었음
+    const a = mine.get(key) || {}, b = en.get(key) || {};
+    const desc = a.d || b.d || "", stories = a.g || b.g || [];
+    if (!desc && !stories.length) return;
+    const tag = (l) => (l === at ? "" : ` <small>(${esc((LANGS.find((x) => x[0] === l) || [l, l])[1])})</small>`);
+    const story = (s) => `<details><summary>${esc(s.t || "")}</summary><p>${esc(s.s)}</p>${s.a && /^https:/.test(s.a) ? `<audio controls preload="none" src="${esc(s.a)}"></audio>` : ""}</details>`;
+    box.innerHTML = (desc ? `<h3>${esc(t("about_museum"))}${tag(a.d ? own : "en")}</h3><p class="mu-desc">${esc(desc)}</p><button type="button" class="mu-more">${esc(t("read_more"))}</button>` : "")
+      + (stories.length ? `<h3>🎧 ${esc(t("audio_guide"))}${tag(a.g ? own : "en")}</h3><p class="mu-note">${esc(t("exhibit_note"))}</p>${stories.slice(0, 5).map(story).join("")}${stories.length > 5 ? `<div class="mu-rest" hidden>${stories.slice(5).map(story).join("")}</div><button type="button" class="mu-all">${esc(t("show_more"))} (${stories.length - 5})</button>` : ""}` : "")
+      + `<p class="mu-note">${esc(t("kto_src"))} (2026-12-27)</p>`;
+    box.hidden = false;
+    const d = box.querySelector(".mu-desc"), m = box.querySelector(".mu-more");
+    if (d) { if (d.scrollHeight <= d.clientHeight + 2) m.remove(); else m.onclick = () => { d.classList.add("open"); m.remove(); }; }
+    const all = box.querySelector(".mu-all");
+    if (all) all.onclick = () => { box.querySelector(".mu-rest").hidden = false; all.remove(); };
+    box.addEventListener("play", (e) => box.querySelectorAll("audio").forEach((x) => { if (x !== e.target) x.pause(); }), true); // 한 번에 하나만
+  }
   function fitCard() {
     const top = document.getElementById("map").getBoundingClientRect().top, side = innerHeight < 500 && innerWidth >= 600; // 옆으로 눕힌 휴대폰은 창이 오른쪽에 뜸
     const wide = innerWidth >= 1080; // PC: 목록 옆(지도 오른쪽 아래)에 떠서 왼쪽 지도가 보임
