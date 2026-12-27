@@ -1340,6 +1340,7 @@
     const ph = PHRASES.find((x) => x.id === id);
     if (!ph) return;
     const i = pIdx();
+    dropDriverMap(); document.getElementById("driver").classList.remove("taxi"); // 같은 창을 부탁 카드도 쓴다
     document.getElementById("driverBox").innerHTML = `<div style="font-size:34px">${ph.icon}</div>
       <div class="addr" style="font-size:26px;font-weight:800;white-space:pre-line">${esc(ph.ko)}</div>
       ${lang === "ko" ? "" : `<div class="tr" style="font-size:15px;margin-top:14px">${esc(ph.tr[i] || ph.tr[0])}</div>`}
@@ -1438,16 +1439,61 @@
     const s = t("fare_est");
     return a === b ? s.replace(/\{a\}.\{b\}/, a) : s.replace("{a}", a).replace("{b}", b);
   }
+  // 택시 화면(사장님 12/27 승인 시안, 법무 12/27): 기사에게 보이는 한글은 크게, 손님 말과 요금은 아래에
+  let dvMap = null, dvTimer = 0;
+  function dropDriverMap() {
+    clearTimeout(dvTimer);
+    if (dvMap) { try { dvMap.remove(); } catch (e) { /* 이미 없어짐 */ } dvMap = null; }
+  }
+  function driverMap(p, fail) {
+    if (!window.maplibregl || mapState === "fail") { fail(); return; }
+    let m;
+    try {
+      m = new maplibregl.Map({ container: "dvMap", style: MAP_STYLE, center: [p.lon, p.lat], zoom: 15.5, interactive: false, attributionControl: false });
+    } catch (e) { fail(); return; }
+    dvMap = m;
+    new maplibregl.Marker({ color: "#f2555a" }).setLngLat([p.lon, p.lat]).addTo(m);
+    if (me) {
+      const dot = document.createElement("div"); dot.className = "dv-me";
+      new maplibregl.Marker({ element: dot }).setLngLat([me[1], me[0]]).addTo(m);
+    }
+    // 기사가 읽게 지도 글자는 한글
+    m.on("style.load", () => {
+      for (const l of m.getStyle().layers) {
+        if (l.type === "fill-extrusion") { m.setLayoutProperty(l.id, "visibility", "none"); continue; } // 입체 건물은 작은 지도에서 길을 가림
+        const f = l.type === "symbol" && m.getLayoutProperty(l.id, "text-field");
+        if (f && /name/.test(JSON.stringify(f))) m.setLayoutProperty(l.id, "text-field", ["coalesce", ["get", "name:ko"], ["get", "name"]]);
+      }
+    });
+    dvTimer = setTimeout(fail, 10000);
+    m.on("load", () => clearTimeout(dvTimer));
+  }
   function openDriver(p) {
     let fare = null;
     try { fare = taxiFare(p); } catch (e) { /* 요금을 못 내도 한국어 주소 카드는 뜨게 */ }
-    document.getElementById("driverBox").innerHTML = `<div class="big">${esc(p.n)}</div><div class="addr">${esc(p.a)}</div>
-      <div class="note">이곳으로 가 주세요. 미터기 켜 주세요.</div>
-      ${lang === "ko" ? "" : `<div class="tr">${esc(t("driver_note"))}</div>`}
-      ${fare ? `<div class="fare"><b>🚕 ${esc(fareText(fare))}</b><span>${esc(t("fare_how"))} ${esc(t("fare_vary"))}</span><span>${esc(t("fare_meter"))}</span></div>` : ""}
-      <div class="btns"><button class="btn wide" type="button" id="driverClose">${esc(t("close"))}</button></div>`;
+    dropDriverMap();
+    const noAddr = !String(p.a || "").trim(); // 이름 없는 ATM, 일부 경찰·대사관
+    const box = document.getElementById("driverBox");
+    box.innerHTML = `<div class="dv-main">
+        <div class="note">${noAddr ? "지도의 이 위치로<br>가 주세요." : "이곳으로 가 주세요."}</div>
+        <div class="big">${esc(noBankAtm(p) ? "현금인출기 (ATM)" : p.n)}</div>
+        ${noAddr ? `<div class="dv-mapbox"><div id="dvMap"></div><div class="dv-attr">© OpenMapTiles © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors</div></div>` : `<div class="addr">${esc(p.a)}</div>`}
+      </div>
+      <div class="dv-foot">
+        ${noAddr ? `<div class="tr">${esc(t("driver_noaddr"))}</div>` : lang === "ko" ? "" : `<div class="tr">${esc(t("driver_note"))}</div>`}
+        ${fare ? `<div class="fare"><details><summary><b>🚕 ${esc(fareText(fare))}</b></summary><span>${esc(t("fare_how"))}</span><span>${esc(t("fare_meter"))}</span></details><span>${esc(t("fare_vary"))}</span></div>` : ""}
+        <button class="btn wide" type="button" id="driverClose">${esc(t("close"))}</button>
+      </div>`;
+    document.getElementById("driver").classList.add("taxi");
     document.getElementById("driver").hidden = false;
-    document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; };
+    document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; dropDriverMap(); };
+    if (noAddr) driverMap(p, () => { // 지도가 안 뜨면 '지도의 이 위치'라고 말할 수 없다
+      dropDriverMap();
+      const map_ = box.querySelector(".dv-mapbox"); if (!map_) return;
+      map_.remove();
+      box.querySelector(".note").textContent = "이곳으로 가 주세요.";
+      box.querySelector(".tr").textContent = t("driver_nomap");
+    });
   }
 
   // ---------- 내 위치 ----------
