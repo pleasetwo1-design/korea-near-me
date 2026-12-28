@@ -1138,6 +1138,7 @@
   }
 
   function openDetail(p) {
+    try { if (window.gg) window.gg.use(); } catch (e) { /* 무시 */ } // 장소를 열어 본 횟수만(어느 장소인지는 보내지 않음)
     const x = p.x || {};
     const tel = OSM_CATS.includes(p.cat.id) ? cleanTel(p.p) || (p.cat.id === "embassy" && p.p && EMB_TEL[x.c]) || "" : p.p;
     let extra = "";
