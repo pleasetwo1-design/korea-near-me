@@ -944,7 +944,6 @@
       if (!p || !tag) return;
       tag.innerHTML = stateTag(p);
       li.classList.toggle("shut", p.shut);
-      li.querySelector(".num").style.background = p.shut ? CLOSED_HEX : p.cat.hex;
     });
     if (moved && map.getSource("places") && !gridMode) drawPlaces();
   }
