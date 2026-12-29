@@ -435,11 +435,15 @@
     }
     return Promise.resolve(gridCache[layer]);
   }
+  // 서울중부경찰서는 2024.6부터 퇴계로 67 임시청사(서울경찰청 안내). 다른 자리에 찍힌 '중부경찰서'는 뺀다.
+  // 자료는 매일 새로 받으므로 읽을 때마다 거른다(자리가 조금 바뀌어도 150m 안이면 남김)
+  const oldJungbu = (r) => /중부경찰서$/.test(r[2]) && r[0] > 37.5 && r[0] < 37.6 && r[1] > 126.9 && r[1] < 127.1 && Math.hypot((r[0] - 37.56004) * 111, (r[1] - 126.97971) * 89) > 0.15;
+  const fixPolice = (rows) => rows.filter((r) => !oldJungbu(r));
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
       tileCache[id] = fetch("data/" + id + ".json").then((r) => (r.ok ? r.json() : [])).catch(() => [])
-        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : rows))
+        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows) : rows))
         .then((rows) => (tileCache[id] = rows));
     }
     return Promise.resolve(tileCache[id]);
