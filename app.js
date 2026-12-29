@@ -444,17 +444,24 @@
     동대문경찰서: [37.58514, 127.04577], 동작경찰서: [37.51312, 126.9428], 마포경찰서: [37.55081, 126.95433], 방배경찰서: [37.49466, 126.98328],
     서부경찰서: [37.60204, 126.92125], 성동경찰서: [37.56172, 127.03621], 성북경찰서: [37.58972, 127.01625], 양천경찰서: [37.51667, 126.86565],
     영등포경찰서: [37.52598, 126.90091], 용산경찰서: [37.54115, 126.96774], 은평경찰서: [37.6284, 126.92847], 종로경찰서: [37.57185, 126.9842],
-    중랑경찰서: [37.61854, 127.10449], 중부경찰서: [37.56004, 126.97971], 동천파출소: [35.17098, 126.86439],
+    중랑경찰서: [37.61854, 127.10449], 중부경찰서: [37.56004, 126.97971], 혜화경찰서: [37.5742, 127.0188], 동천파출소: [35.17098, 126.86439],
   };
   const polName = (r) => r[2].replace(/^서울(특별시)?\s*/, "");
   const apart = (a, b) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 89);
   const wrongPolice = (r) => { const ok = SURE[polName(r)]; if (!ok) return false; const d = apart(r, ok); return d > 0.15 && d < 10; };
-  const fixPolice = (rows) => rows.filter((r) => !wrongPolice(r));
+  // 혜화경찰서는 신청사 공사(2028년 11월 예정) 동안 종로 375 임시청사(서울경찰청 안내). 자료에 맞는 점이 없어 새로 찍는다.
+  // 자리는 공공자료의 종로 365·367번지 좌표에서 어림한 것(오차 50m 안팎)
+  const HYEHWA = [37.5742, 127.0188, "서울혜화경찰서", "Seoul Hyehwa Police Station", "서울특별시 종로구 종로 375", "", { t: "station", nm: { en: "Seoul Hyehwa Police Station" } }];
+  const fixPolice = (rows, key) => {
+    const out = rows.filter((r) => !wrongPolice(r));
+    if (key === "1878_6350" && !out.some((r) => polName(r) === "혜화경찰서")) out.push(HYEHWA.slice());
+    return out;
+  };
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
       tileCache[id] = fetch("data/" + id + ".json").then((r) => (r.ok ? r.json() : [])).catch(() => [])
-        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows) : rows))
+        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : rows))
         .then((rows) => (tileCache[id] = rows));
     }
     return Promise.resolve(tileCache[id]);
