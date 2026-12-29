@@ -441,3 +441,4 @@ h1 { font-size: 22px; }
 .sos-info{width:44px;height:44px;margin:-12px 0;padding:0;border:0;background:none;color:#4d587a;vertical-align:middle;cursor:pointer;font-size:0}
 .sos-info::after{content:"i";display:inline-flex;width:20px;height:20px;border:1.5px solid currentColor;border-radius:50%;align-items:center;justify-content:center;font:700 12px sans-serif}
 .sos-notes .lead{margin:0 0 10px}
+#phraseList h2:has(.sos-info){margin-bottom:14px}
