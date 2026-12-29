@@ -62,8 +62,22 @@ window.KNMHours = (function () {
     const get = (k) => (k in parts ? parts[k] : only ? "" : null);
     return judge((k) => (k.holi ? get("공휴일") : k.day === 0 || k.day === 6 ? get("주말") : get("평일")), ms);
   }
+  // 박물관 x.cl = 쉬는 날 글("매주 월요일+1월 1일"). 오늘이 확실히 쉬는 날일 때만 true(괄호 속 예외는 보지 않고, 요일 휴관은 공휴일이면 모름으로 둠)
+  function closedToday(cl, ms) {
+    if (/연중무휴/.test(cl)) return false;
+    const k = at(ms, 0), md = new Date(ms + 9 * 3600e3).toISOString().slice(5, 10);
+    return String(cl).replace(/\(당일\)/g, "당일").replace(/\([^()]*\)/g, "").split(/[+,·\/\n]|\s및\s/).some((raw) => {
+      const w = raw.replace(/\s+/g, "").replace(/휴관일?$/, "");
+      const m = w.match(/^(?:매주)?([일월화수목금토])(?:요일)?$/);
+      if (m) return !k.holi && "일월화수목금토".indexOf(m[1]) === k.day;
+      if (/^(매주)?주말$/.test(w)) return !k.holi && (k.day === 0 || k.day === 6);
+      if (/^(법정|관공서|국정)?공휴일$/.test(w)) return k.holi;
+      return /^(1월1일|1\.1\.?|신정)(당일)?$/.test(w) && md === "01-01";
+    });
+  }
   function state(x, ms) {
     if (ms === undefined) ms = Date.now();
+    if (x && x.cl && closedToday(x.cl, ms)) return { o: false, left: null, today: "" };
     if (x && x.w) return week(x.w, ms);
     if (x && x.o) return text(x.o, ms);
     return UNKNOWN;

@@ -899,3 +899,20 @@ Object.entries({"en": ["We don't have a street address for this place. Show the 
   const L = { en: "{n}", ja: "{n}件", "zh-CN": "{n} 处", "zh-TW": "{n} 處", fr: "{n}", es: "{n}", pt: "{n}", de: "{n}", ru: "{n}", ko: "{n}곳" };
   for (const l in L) if (window.I18N[l]) window.I18N[l].count_n = L[l];
 })();
+
+/* 12/29 점검 7·8: 지도 안에 없을 때, 한국 밖에서 열었을 때 */
+(function () {
+  const L = {
+    en: ["None on the map. Showing the closest ones.", "You’re outside Korea, so here is Seoul."],
+    ko: ["지도 안에는 없어 가까운 곳을 보여 줘요.", "한국 밖이라 서울을 보여 줘요."],
+    ja: ["地図内にはないため、近くの場所を表示します。", "韓国国外のため、ソウルを表示します。"],
+    "zh-CN": ["地图内没有，显示附近的地点。", "您不在韩国，现显示首尔。"],
+    "zh-TW": ["地圖內沒有，顯示附近的地點。", "您不在韓國，現顯示首爾。"],
+    fr: ["Rien sur la carte. Voici les plus proches.", "Vous êtes hors de Corée : voici Séoul."],
+    es: ["No hay en el mapa. Estos son los más cercanos.", "Estás fuera de Corea: te mostramos Seúl."],
+    pt: ["Nada no mapa. Veja os mais próximos.", "Você está fora da Coreia: mostrando Seul."],
+    de: ["Nichts auf der Karte. Hier die nächsten Orte.", "Sie sind außerhalb Koreas: hier ist Seoul."],
+    ru: ["На карте нет. Показываем ближайшие.", "Вы не в Корее — показываем Сеул."],
+  };
+  for (const l in L) if (window.I18N[l]) { window.I18N[l].none_in_view = L[l][0]; window.I18N[l].abroad = L[l][1]; }
+})();

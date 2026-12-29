@@ -304,6 +304,7 @@
   function setCat(id) {
     if (!id || id === cat) return false;
     closeSearch();
+    if (id === "museum" || cat === "museum") openOnly = false; // 박물관은 시간을 모르는 곳이 많아 0곳으로 보임
     cat = id;
     tap("cat:" + cat);
     store.set("knm-cat", cat);
@@ -412,10 +413,10 @@
     return [].concat(...lists);
   }
   // 지도가 없을 때 목록용: 화면 범위가 없으므로 가까운 구역부터 PAGE곳이 모일 때까지 읽음(약 50km 안)
-  async function rowsNear(layer) {
+  async function rowsNear(layer, from) {
     const L_ = meta && meta.layers[layer];
     if (!L_) return [];
-    const o = origin(), size = meta.tile, ci = Math.floor(o[0] / size), cj = Math.floor(o[1] / size);
+    const o = from || origin(), size = meta.tile, ci = Math.floor(o[0] / size), cj = Math.floor(o[1] / size);
     const keys = L_.tiles.map((k) => { const [i, j] = k.split("_"); return [k, Math.max(Math.abs(i - ci), Math.abs(j - cj))]; })
       .filter((k) => k[1] <= 25).sort((a, b) => a[1] - b[1]);
     // '지금 문 연 곳만'이나 민박 단추로 걸러질 곳은 빼고 센다. 구역은 200개까지만
@@ -500,11 +501,17 @@
       return same.find((o) => apart(o, r) <= 0.15) === r; // 같은 곳이 두 번 적힌 것은 하나만
     });
   }
+  // 같은 자리에 낱말 순서만 다른 같은 이름(로얄호텔서울·서울로얄호텔)은 하나만: 영어 이름이 띄어 적힌 쪽
+  function dedupeStay(rows) {
+    const best = new Map(), keyOf = (r) => r[0] + "," + r[1] + [...r[2].replace(/\s|\(주\)|주식회사/g, "")].sort().join("");
+    for (const r of rows) { const k = keyOf(r), b = best.get(k); if (!b || (/\s/.test(r[3]) && !/\s/.test(b[3]))) best.set(k, r); }
+    return rows.filter((r) => best.get(keyOf(r)) === r);
+  }
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
       tileCache[id] = getJson("data/" + id + ".json", undefined, [])
-        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : rows))
+        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : layer === "stay" ? dedupeStay(rows) : rows))
         .then((rows) => (tileCache[id] = rows), () => { netFail++; delete tileCache[id]; return []; });
     }
     return Promise.resolve(tileCache[id]);
@@ -523,7 +530,7 @@
   function loadEvents() {
     if (!events) {
       events = getJson("data/events.json", { cache: "no-cache" }, { items: [] })
-        .then((d) => (events = d.items || []), () => { netFail++; events = null; return []; });
+        .then((d) => (events = (d.items || []).filter((r) => !/정기교육|보수교육|직무교육|산업안전|영화\s*상영/.test(r[2]))), () => { netFail++; events = null; return []; });
     }
     return Promise.resolve(events);
   }
@@ -541,10 +548,10 @@
     return 2 * R * Math.asin(Math.sqrt(s));
   }
   const fmtDist = (m) => (m < 1000 ? Math.round(m / 10) * 10 + " m" : (m / 1000).toFixed(1) + " km");
-  // 거리 기준: 내 위치가 화면에 있으면 내 위치, 아니면 지도 가운데
+  // 거리와 순서의 기준: 내 위치. 모르면 지도 가운데로 순서만 정하고 거리는 보이지 않는다(12/29 점검 2)
+  const showDist = (d) => (me && d != null ? fmtDist(d) : "");
   const origin = () => {
-    if (mapState !== "ok" && me) return me;
-    if (me && inBox(viewBox(0), me[0], me[1])) return me;
+    if (me) return me;
     const c = map.getCenter();
     return [c.lat, c.lng];
   };
@@ -790,6 +797,7 @@
     const my = ++seq;
     const c = catById(cat);
     netSeen = netFail;
+    nearby = false;
     // 자료 목록이 오기 전에 누르면 "근처에 없습니다"라고 하지 않고 비워 둔다. 자료가 오면 다시 불린다
     if (!meta && cat !== "events") { const ul = document.getElementById("list"); ul.innerHTML = ""; if (metaFailed) ul.appendChild(netRow()); return; }
     if (mapState === "wait") return; // 지도가 준비되거나 못 받은 것이 정해지면 다시 불린다(최대 4초)
@@ -836,7 +844,7 @@
       renderList(shown.slice(0, listN), only ? 0 : feats.reduce((a, f) => a + f.properties.count, 0));
       return;
     }
-    hint("");
+    hint(Date.now() < abroadUntil ? t("abroad") : "");
     if (cat === "stay" && layer === "stay") rows = rows.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
     const o = origin(), box = viewBox(0);
     const all = [];
@@ -848,7 +856,17 @@
       all.push(place(c, r, o));
     }
     all.sort((a, b) => a.d - b.d);
-    const near = onlyOpen(all);
+    let near = onlyOpen(all);
+    // 지도 안에 한 곳도 없으면 가까운 구역의 곳을 보여 준다(12/29 점검 7). 문 연 곳 단추 때문에 빈 것은 그대로 둠
+    nearby = false;
+    if (!all.length && cat !== "events" && mapState === "ok" && keep !== true) {
+      const c0 = map.getCenter();
+      let more = await rowsNear(layer, [c0.lat, c0.lng]);
+      if (my !== seq) return;
+      if (cat === "stay" && layer === "stay") more = more.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
+      near = onlyOpen(more.map((r) => place(c, r, o)).sort((a, b) => a.d - b.d));
+      nearby = near.length > 0;
+    }
     if (keep === true) {
       const key = (p) => p.lat + "," + p.lon + p.n, had = new Set(shown.map(key));
       shown = shown.concat(near.filter((p) => !had.has(key(p))));
@@ -879,7 +897,7 @@
   const hasHours = () => HOURS_CATS.includes(cat);
   function stateTag(p) {
     if (p.st.o === false && p.x && p.x.er) return `<span class="er-tag">🚑 ${esc(t("er_only"))}</span>`; // 외래는 닫혔지만 응급실이 있는 병원(법무 12/23: 외래가 닫힌 것을 꼭 적음)
-    if (p.st.o === false) return `<span class="shut-tag">${esc(t("closed_now"))}</span>`;
+    if (p.st.o === false) return `<span class="shut-tag">${esc(t(p.st.today === "" && p.x && p.x.cl ? "closed_today" : "closed_now"))}</span>`;
     if (p.st.left !== null && p.st.left <= SOON) return `<span class="soon-tag">${esc(t("closes_in").replace("{n}", p.st.left))}</span>`;
     return "";
   }
@@ -964,7 +982,16 @@
   // 로마자로만 보이는 긴 이름은 끝의 종류 낱말을 띄워 읽기 쉽게(한글 이름에 그 낱말이 있을 때만)
   const ROMAN_KIND = [["박물관", "bakmulgwan"], ["미술관", "misulgwan"], ["기념관", "ginyeomgwan"], ["전시관", "jeonsigwan"], ["과학관", "gwahakgwan"], ["문화관", "munhwagwan"], ["도서관", "doseogwan"],
     ["경찰서", "gyeongchalseo"], ["지구대", "jigudae"], ["파출소", "pachulso"], ["약국", "yakguk"], ["한의원", "hanuiwon"], ["의원", "uiwon"], ["병원", "byeongwon"], ["공원", "gongwon"], ["시장", "sijang"]];
+  // 소리만 적힌 경찰 이름("Seouljungbu gyeongchalseo")은 종류를 영어로
+  const POL = { gyeongchalseo: "Police Station", jigudae: "Police Patrol Division", pachulso: "Police Substation" };
+  function policeRoman(r) {
+    const m = r.match(/([A-Za-z0-9-]+)\s*(gyeongchalseo|jigudae|pachulso)\s*$/i);
+    if (!m) return null;
+    const name = m[1].replace(/^seoul(?=[a-z]{3})/i, "");
+    return name.charAt(0).toUpperCase() + name.slice(1) + " " + POL[m[2].toLowerCase()];
+  }
   function spaceRoman(p) {
+    if (p.cat.id === "police") { const v = policeRoman(p.r); if (v) return v; }
     return ROMAN_KIND.reduce((r, [ko, en]) => (p.n.includes(ko) && !(ko === "의원" && p.n.includes("한의원")) ? r.replace(new RegExp("([a-z]{3,})(" + en + ")(?![a-z])", "gi"), "$1 $2") : r), p.r);
   }
   const isRoman = (p) => lang !== "ko" && cat !== "events" && !!p.r && p.r !== p.n && title(p) === spaceRoman(p);
@@ -995,26 +1022,30 @@
     if (!out.length) return esc(ko);
     return esc([...new Set(out)].join(" · ")) + (note ? `<small class="cl-orig">${esc(ko)}</small>` : "");
   }
-  function fmtDate(iso) {
+  const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); // 한국 날짜
+  function fmtDate(iso, year) {
     try {
       const d = new Date(iso + "T00:00:00");
-      return d.toLocaleDateString(lang, { month: "short", day: "numeric" });
+      return d.toLocaleDateString(lang, year ? { year: "numeric", month: "short", day: "numeric" } : { month: "short", day: "numeric" });
     } catch (e) { return iso; }
   }
   function eventWhen(x) {
-    const today = new Date().toISOString().slice(0, 10);
-    const range = x.s === x.e ? fmtDate(x.s) : fmtDate(x.s) + " – " + fmtDate(x.e);
+    const today = kstDay(), now = today.slice(0, 4);
+    const year = x.s.slice(0, 4) !== now || x.e.slice(0, 4) !== now; // 해가 걸치거나 올해가 아니면 해를 붙임
+    const range = x.s === x.e ? fmtDate(x.s, year) : fmtDate(x.s, year) + " – " + fmtDate(x.e, year);
     const on = x.s <= today && today <= x.e;
     return { range, on };
   }
 
   // ---------- 목록 ----------
+  let abroadUntil = 0; // '한국 밖' 안내를 보여 주는 동안
+  let nearby = false; // 지도 안에 없어 가까운 곳을 보여 주는 중
   let farEvents = false; // 화면 안에 행사가 없어 전국 것을 보여 주는 중('지도 안 N곳'을 쓰지 않음)
   function renderList(items, total, subset) {
     updateSavedBtn();
     const c = catById(cat);
     document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
-    document.getElementById("nearbyCount").textContent = total && !netErr && mapState === "ok" && !(farEvents && cat === "events") ? t("count_n").replace("{n}", total.toLocaleString()) : "";
+    document.getElementById("nearbyCount").textContent = total && !netErr && !nearby && mapState === "ok" && !(farEvents && cat === "events") ? t("count_n").replace("{n}", total.toLocaleString()) : "";
     const ul = document.getElementById("list");
     const box = document.getElementById("stayBox");
     if (cat === "stay") {
@@ -1028,6 +1059,7 @@
     fitHead();
     ul.innerHTML = "";
     if (netErr) ul.appendChild(netRow()); // 일부만 받았을 때도 빠진 곳이 있음을 알림
+    if (nearby && !subset && items.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t("none_in_view"); ul.appendChild(li); }
     if (!items.length) {
       if (netErr) return;
       ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : openOnly && hasHours() ? "open_none" : "no_results"))}</li>`;
@@ -1064,7 +1096,7 @@
       badge = `<span class="st">${stateTag(p)}</span>` + badge;
       li.innerHTML = `<span class="num">${catIcon(cat)}</span>
         <div class="li-main"><div class="li-name${isRoman(p) ? " two" : ""}">${badge}${esc(title(p))}</div>${koLine(p)}<div class="li-sub">${PIN_SVG}${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
-        <span class="li-dist">${fmtDist(p.d)}</span>`;
+        <span class="li-dist">${showDist(p.d)}</span>`;
       li.addEventListener("click", () => { select(p); openDetail(p); });
       ul.appendChild(li);
     });
@@ -1218,7 +1250,6 @@
     for (const b of new TextEncoder().encode(p.n)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
     return p.lat.toFixed(5) + "," + p.lon.toFixed(5) + "#" + h.toString(16).padStart(8, "0");
   }
-  const kstDay = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
   // 오늘 누른 것만 남긴다
   function toiletMine() {
     try { const v = JSON.parse(store.get(TOILET_KEY) || "{}"); return v && v.day === kstDay() && v.ids && typeof v.ids === "object" ? v : { day: kstDay(), ids: {} }; } catch (e) { return { day: kstDay(), ids: {} }; }
@@ -1322,7 +1353,7 @@
       extra += row(t("dates"), esc(w.range) + (w.on ? ` <span class="now">${esc(t("now_on"))}</span>` : ""));
       if (x.t1) extra += row(t("time"), esc(x.t1 + (x.t2 ? " – " + x.t2 : "")));
       if (x.pl) extra += row(t("place"), esc(x.pl));
-      if (x.fee) extra += row(t("fee"), esc(x.fee));
+      if (x.fee) extra += row(t("fee"), x.fee === "무료" && lang !== "ko" ? esc(t("free")) : esc(x.fee));
       if (x.ds) extra += row(t("about"), esc(x.ds));
     }
     if (p.cat.id === "atm") extra += `<div class="atm-note" style="margin:8px 0">💳 ${esc(t("atm_foreign"))}</div>`;
@@ -1503,7 +1534,7 @@
         el.querySelector("button").onclick = () => { if (!meta) loadMeta(); setTimeout(() => showSituation(id), meta ? 0 : 1500); };
         return;
       }
-      el.innerHTML = found.map((p, i) => `<button type="button" class="st-place" data-i="${i}"><span aria-hidden="true">${{ medical: "🏥", pharmacy: "💊", police: "🚓" }[p.cat.id]}</span><span><b>${esc(title(p))}</b><small>${p.st.today ? esc(p.st.today) + " " : ""}${stateTag(p)}</small></span><em>${fmtDist(p.d)} ›</em></button>`).join("");
+      el.innerHTML = found.map((p, i) => `<button type="button" class="st-place" data-i="${i}"><span aria-hidden="true">${{ medical: "🏥", pharmacy: "💊", police: "🚓" }[p.cat.id]}</span><span><b>${esc(title(p))}</b><small>${p.st.today ? esc(p.st.today) + " " : ""}${stateTag(p)}</small></span><em>${showDist(p.d)} ›</em></button>`).join("");
       el.querySelectorAll(".st-place").forEach((b) => b.addEventListener("click", () => {
         const p = found[+b.dataset.i];
         close();
@@ -1789,7 +1820,18 @@
     const ok = (pos) => {
       if (done && me) return;
       done = true; clearTimeout(guard);
-      me = [pos.coords.latitude, pos.coords.longitude];
+      const la = pos.coords.latitude, lo = pos.coords.longitude;
+      // 한국 밖(여행 전)에서는 서울을 보여 줌. 거리는 재지 않음
+      if (!(la > 33 && la < 38.7 && lo > 124.5 && lo < 132)) {
+        me = null;
+        map.jumpTo({ center: [SEOUL[1], SEOUL[0]], zoom: 14 });
+        abroadUntil = Date.now() + 8000;
+        hint(t("abroad"));
+        setTimeout(() => { if (document.getElementById("hint").textContent === t("abroad")) hint(""); }, 8000);
+        if (mapState !== "ok") refresh();
+        return;
+      }
+      me = [la, lo];
       showMe();
       map.jumpTo({ center: [me[1], me[0]], zoom: 14 });
       drawWalkRings();
