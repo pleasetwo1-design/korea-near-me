@@ -442,3 +442,36 @@ h1 { font-size: 22px; }
 .sos-info::after{content:"i";display:inline-flex;width:20px;height:20px;border:1.5px solid currentColor;border-radius:50%;align-items:center;justify-content:center;font:700 12px sans-serif}
 .sos-notes .lead{margin:0 0 10px}
 #phraseList h2:has(.sos-info){margin-bottom:14px}
+
+/* 12/29 부탁 카드 '지금 곤란하세요?' */
+.st-head{display:flex;align-items:center;gap:4px;margin-bottom:6px}
+.st-head h2{margin:0}
+#phraseList .st-head h2{margin:0}
+.st-head .sos-info{margin:0}
+.st-x{margin-left:auto;width:44px;height:44px;flex:none;border:0;background:none;font-size:20px;color:var(--sub);cursor:pointer}
+.st-back{border:0;background:none;min-height:44px;padding:0;font-size:18px;font-weight:800;color:var(--ink);text-align:left;cursor:pointer}
+.st-h{font-size:14px;margin:14px 0 8px}
+.st-row{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;margin-bottom:10px;padding:0 16px;border:1px solid;border-radius:16px;font-size:17px;font-weight:800;color:var(--ink);text-align:left;cursor:pointer}
+.st-row span:first-child{font-size:26px}
+.st-row .chev{margin-left:auto}
+.st-row.sick,.st-card.sick{background:#fdeeee;border-color:#f3c6c6}
+.st-row.lost,.st-card.lost{background:#eaf3ff;border-color:#bfd7f5}
+.st-row.item,.st-card.item{background:#eef7ee;border-color:#c5e3c5}
+.driver.sit{align-items:stretch}
+.sit .driver-box{width:100%;height:100%;height:100dvh;border-radius:0;display:flex;flex-direction:column;overflow-y:auto;padding:calc(12px + env(safe-area-inset-top)) 18px calc(16px + env(safe-area-inset-bottom))}
+.st-card{flex:1 0 auto;display:flex;flex-direction:column;justify-content:center;border:1px solid;border-radius:18px;padding:20px 14px}
+.st-ic{font-size:52px}
+.st-ko{margin-top:14px;font-size:30px;font-weight:800;line-height:1.45;white-space:pre-line;word-break:keep-all}
+.sit .driver-box .tr{margin-top:16px}
+.st-place{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left;color:var(--ink);cursor:pointer}
+.st-place>span:first-child{font-size:22px}
+.st-place>span:nth-child(2){min-width:0;overflow-wrap:anywhere}
+.st-place b{display:block;font-size:15px}
+.st-place small{font-size:12px;font-weight:700;color:#16803c}
+.st-place em{margin-left:auto;flex:none;font-style:normal;font-weight:800;color:var(--blue)}
+.st-calls{position:sticky;bottom:-16px;flex:none;background:inherit;padding:6px 0 10px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
+.st-call{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;min-height:52px;padding:4px 6px;text-align:center;overflow-wrap:anywhere;border:1.5px solid;border-radius:14px;text-decoration:none;font-size:17px}
+.st-call small{font-size:12px;font-weight:700}
+.st-call.amb{color:#c2460a;border-color:#f3b48f}
+.st-call.info{color:#2563eb;border-color:#b5caf7}
+.st-call.pol{color:#c0231a;border-color:#efaaa6}

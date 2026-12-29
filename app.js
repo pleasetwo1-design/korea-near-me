@@ -449,7 +449,18 @@
   const polName = (r) => r[2].replace(/^서울(특별시)?\s*/, "");
   const apart = (a, b) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 89);
   const wrongPolice = (r) => { const ok = SURE[polName(r)]; if (!ok) return false; const d = apart(r, ok); return d > 0.15 && d < 10; };
-  const fixPolice = (rows) => rows.filter((r) => !wrongPolice(r));
+  // 없어진 관광경찰(자료에 '관광경철대'로 잘못 적힌 것 포함)도 뺀다
+  const fixPolice = (rows) => rows.filter((r) => !wrongPolice(r) && !/관광경[찰철]/.test(r[2]) && !/Tourist Police/i.test(r[3]));
+  // 급할 때 화면: 확인한 곳은 남기고, 그 밖에 같은 이름이 여러 자리(150m~5km)면 어느 것이 맞는지 알 수 없어 뺀다
+  function surePolice(rows) {
+    const byName = {};
+    rows.forEach((r) => (byName[polName(r)] = byName[polName(r)] || []).push(r));
+    return rows.filter((r) => {
+      const same = byName[polName(r)];
+      if (same.some((o) => apart(o, r) > 0.15 && apart(o, r) < 5)) return false;
+      return same.find((o) => apart(o, r) <= 0.15) === r; // 같은 곳이 두 번 적힌 것은 하나만
+    });
+  }
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
@@ -759,7 +770,7 @@
     const all = [];
     // 행사는 전국에 몇십 건뿐이라 화면 안에 없으면 가까운 순으로 전국 것을 보여 준다(빈 화면 방지)
     farEvents = false;
-    if (cat === "events" && mapState === "ok" && !rows.length) { rows = await loadEvents(); farEvents = true; if (my !== seq) return; }
+    if (cat === "events" && mapState === "ok" && !rows.some((r) => inBox(box, r[0], r[1]))) { rows = await loadEvents(); farEvents = true; if (my !== seq) return; }
     for (const r of rows) {
       if (!farEvents && mapState === "ok" && !inBox(box, r[0], r[1])) continue;
       all.push(place(c, r, o));
@@ -1287,22 +1298,104 @@
   }
   function openPhrases() {
     const i = pIdx();
-    document.getElementById("phraseList").innerHTML = `${window.NONUM ? `<button class="nonum-open" type="button" id="nnOpen"><span>📵</span><span><b>${esc(nn(0))}</b><small>${esc(nn(1))}</small></span><span class="chev">›</span></button>` : ""}
-      <h2>🔁 ${esc(t("conv_title"))}</h2>
+    document.getElementById("phraseList").innerHTML = `<div class="st-head"><h2>💬 ${esc(t("help_btn"))}</h2><button type="button" class="sos-info" aria-label="info" aria-expanded="false">i</button><button type="button" class="st-x" id="phX" aria-label="${esc(t("close"))}">✕</button></div>
+      <div class="sos-notes" hidden><p class="lead">${esc(t("help_note"))}</p><p class="lead">${esc(t("st_info"))}</p></div>
+      <h3 class="st-h">${esc(t("st_q"))}</h3>
+      ${SITUATIONS.map((x) => `<button class="st-row ${x.id}" type="button" data-sit="${x.id}"><span>${x.icon}</span><span>${esc(t("st_" + x.id))}</span><span class="chev">›</span></button>`).join("")}
+      <h3 class="st-h">${esc(t("st_shop"))}</h3>
+      ${PHRASES.map((ph) => `<button class="phrase-item" type="button" data-ph="${ph.id}"><span>${ph.icon}</span><span>${esc(lang === "ko" ? ph.ko.split("\n")[0] : ph.title[i] || ph.title[0])}</span></button>`).join("")}
+      <h2 style="margin-top:18px">🔁 ${esc(t("conv_title"))}</h2>
       <p class="lead">${esc(t("conv_note"))}</p>
       <div class="conv-btns">
         <a class="btn conv papago" href="https://papago.naver.com/?sk=${lang === "ko" ? "ko" : "auto"}&tk=${lang === "ko" ? "en" : "ko"}" target="_blank" rel="noopener">Papago</a>
         <a class="btn conv google" href="https://translate.google.com/?sl=auto&tl=${lang === "ko" ? "en" : "ko"}&op=translate" target="_blank" rel="noopener">Google ${esc(t("conv_translate"))}</a>
       </div>
-      <h2 style="margin-top:18px">💬 ${esc(t("help_title"))}</h2>
-      <p class="lead">${esc(t("help_note"))}</p>
-      ${PHRASES.map((ph) => `<button class="phrase-item" type="button" data-ph="${ph.id}"><span>${ph.icon}</span><span>${esc(lang === "ko" ? ph.ko.split("\n")[0] : ph.title[i] || ph.title[0])}</span></button>`).join("")}
+      ${window.NONUM ? `<button class="nonum-open" type="button" id="nnOpen"><span>📵</span><span><b>${esc(nn(0))}</b><small>${esc(nn(1))}</small></span><span class="chev">›</span></button>` : ""}
       <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
+    const box = document.getElementById("phraseList");
+    box.querySelector(".sos-info").addEventListener("click", (e) => {
+      const n = box.querySelector(".sos-notes");
+      n.hidden = !n.hidden;
+      e.currentTarget.setAttribute("aria-expanded", String(!n.hidden));
+    });
+    box.querySelectorAll(".st-row").forEach((b) => b.addEventListener("click", () => showSituation(b.dataset.sit)));
+    document.getElementById("phX").onclick = () => { document.getElementById("phrases").hidden = true; };
     document.getElementById("phrases").hidden = false;
     const nb = document.getElementById("nnOpen"); if (nb) nb.onclick = openNoNum;
     document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
   }
   document.getElementById("helpBtn").addEventListener("click", openPhrases);
+
+  // ---------- 지금 곤란하세요?: 크게 보여 줄 한국어 문장 + 가까운 곳 + 전화 (12/29 사장님 승인) ----------
+  const SITUATIONS = [
+    { id: "sick", icon: "🤒", ko: "배가 아파요.\n가까운 병원을\n알려 주세요.", layers: ["medical", "pharmacy"], calls: [["119", "st_119", "amb"], ["1330", "st_1330", "info"]] },
+    { id: "lost", icon: "🧭", ko: "길을 잃었어요.\n여기가 어디인지\n알려 주세요.", layers: ["police"], calls: [["1330", "st_1330", "info"], ["112", "st_112", "pol"]] },
+    { id: "item", icon: "🎒", ko: "물건을 잃어버렸어요.\n분실 신고를\n하고 싶어요.", layers: ["police"], calls: [["1330", "st_1330", "info"], ["112", "st_theft", "pol"]] },
+  ];
+  // 배가 아플 때 치과·한의원이 먼저 나오지 않게 내과·가정의학과·응급실·종합병원만
+  const forStomach = (r) => {
+    const x = r[6] || {};
+    if (x.t === "dental" || x.t === "kmed") return false;
+    if (x.t === "general_hospital" || x.er) return true;
+    return (x.d || []).some((d) => /내과|가정의학/.test(typeof d === "number" ? (meta.depts || [])[d] || "" : d) && !/한방/.test(typeof d === "number" ? meta.depts[d] : d));
+  };
+  // 가까운 곳: 문 연 곳을 먼저. 1번 자리에서 가까운 구역만 읽는다(경찰은 같은 이름을 가리려고 더 넓게)
+  async function nearestOf(layer, n) {
+    const L_ = meta && meta.layers[layer];
+    if (!L_) return [];
+    const o = origin(), size = meta.tile, ci = Math.floor(o[0] / size), cj = Math.floor(o[1] / size);
+    const reach = layer === "police" ? 5 : 2;
+    const keys = L_.tiles.filter((k) => { const [i, j] = k.split("_"); return Math.abs(i - ci) <= reach && Math.abs(j - cj) <= reach; });
+    let rows = [].concat(...await Promise.all(keys.map((k) => loadTile(layer, k))));
+    if (layer === "medical") rows = rows.filter((r) => forStomach(r) && !/아이|어린이|소아/.test(r[2])); // 어른 배앓이에 어린이 병원은 뺌
+    // 법무 12/29: 사람이 없는 곳이 많은 치안센터는 빼고 경찰서·지구대·파출소만
+    if (layer === "police") rows = surePolice(rows.filter((r) => /경찰서|지구대|파출소/.test(r[2]) && !/치안센터/.test(r[2])));
+    const all = rows.map((r) => place(catById(layer), r, o)).sort((a, b) => a.d - b.d);
+    const open = all.filter((p) => p.st.o === true);
+    if (open.length) return open.slice(0, n);
+    const unknown = all.filter((p) => p.st.o === null);
+    if (unknown.length) return unknown.slice(0, n);
+    return all.filter((p) => p.x.er).concat(all.filter((p) => !p.x.er)).slice(0, n); // 모두 닫힘: 응급실 먼저
+  }
+  let sitSeq = 0;
+  function showSituation(id) {
+    const s = SITUATIONS.find((x) => x.id === id);
+    if (!s) return;
+    const my = ++sitSeq, screen = document.getElementById("driver"), box = document.getElementById("driverBox");
+    dropDriverMap();
+    screen.classList.remove("taxi");
+    screen.classList.add("sit");
+    box.innerHTML = `<div class="st-head"><button type="button" class="st-back" id="stBack">‹ ${esc(t("st_" + id))}</button><button type="button" class="sos-info" aria-label="info" aria-expanded="false">i</button><button type="button" class="st-x" id="driverClose" aria-label="${esc(t("close"))}">✕</button></div>
+      <div class="sos-notes" hidden><p class="lead">${esc(t("st_info"))}</p></div>
+      <div class="st-card ${id}"><div class="st-ic">${s.icon}</div><div class="st-ko" lang="ko">${esc(s.ko)}</div>${lang === "ko" ? "" : `<div class="tr">${esc(t("tr_" + id))}</div>`}</div>
+      <div class="st-places"></div>
+      <div class="st-calls">${s.calls.map(([n, k, c]) => `<a class="st-call ${c}" href="tel:${n}">📞 <b>${n}</b> <small>${esc(t(k))}</small></a>`).join("")}</div>`;
+    screen.hidden = false;
+    document.getElementById("phrases").hidden = true;
+    const close = () => { sitSeq++; screen.hidden = true; screen.classList.remove("sit"); };
+    box.querySelector(".sos-info").addEventListener("click", (e) => {
+      const n = box.querySelector(".sos-notes");
+      n.hidden = !n.hidden;
+      e.currentTarget.setAttribute("aria-expanded", String(!n.hidden));
+    });
+    document.getElementById("driverClose").onclick = close;
+    document.getElementById("stBack").onclick = () => { close(); openPhrases(); };
+    Promise.all(s.layers.map((l) => nearestOf(l, s.layers.length > 1 ? 1 : 2))).then((lists) => {
+      if (my !== sitSeq) return;
+      const found = [].concat(...lists), el = box.querySelector(".st-places");
+      el.innerHTML = found.map((p, i) => `<button type="button" class="st-place" data-i="${i}"><span aria-hidden="true">${{ medical: "🏥", pharmacy: "💊", police: "🚓" }[p.cat.id]}</span><span><b>${esc(title(p))}</b><small>${p.st.today ? esc(p.st.today) + " " : ""}${stateTag(p)}</small></span><em>${fmtDist(p.d)} ›</em></button>`).join("");
+      el.querySelectorAll(".st-place").forEach((b) => b.addEventListener("click", () => {
+        const p = found[+b.dataset.i];
+        close();
+        document.getElementById("q").value = "";
+        document.getElementById("qClear").hidden = true;
+        query = "";
+        if (!setCat(p.cat.id)) refresh();
+        select(p);
+        openDetail(p);
+      }));
+    }).catch(() => {});
+  }
 
   // ---------- 긴급(범죄·사고) ----------
   function openSos() {
@@ -1364,7 +1457,7 @@
     const ph = PHRASES.find((x) => x.id === id);
     if (!ph) return;
     const i = pIdx();
-    dropDriverMap(); document.getElementById("driver").classList.remove("taxi"); // 같은 창을 부탁 카드도 쓴다
+    dropDriverMap(); document.getElementById("driver").classList.remove("taxi", "sit"); // 같은 창을 부탁 카드도 쓴다
     document.getElementById("driverBox").innerHTML = `<div style="font-size:34px">${ph.icon}</div>
       <div class="addr" style="font-size:26px;font-weight:800;white-space:pre-line">${esc(ph.ko)}</div>
       ${lang === "ko" ? "" : `<div class="tr" style="font-size:15px;margin-top:14px">${esc(ph.tr[i] || ph.tr[0])}</div>`}
@@ -1508,6 +1601,7 @@
         ${fare ? `<div class="fare"><details><summary><b>🚕 ${esc(fareText(fare))}</b></summary><span>${esc(t("fare_how"))}</span><span>${esc(t("fare_meter"))}</span></details><span>${esc(t("fare_vary"))}</span></div>` : ""}
         <button class="btn wide" type="button" id="driverClose">${esc(t("close"))}</button>
       </div>`;
+    document.getElementById("driver").classList.remove("sit");
     document.getElementById("driver").classList.add("taxi");
     document.getElementById("driver").hidden = false;
     document.getElementById("driverClose").onclick = () => { document.getElementById("driver").hidden = true; dropDriverMap(); };
