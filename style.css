@@ -508,3 +508,6 @@ h1 { font-size: 22px; }
   .sheet { flex-basis: 29vh; flex-basis: 29dvh; }
 }
 
+/* 긴 이름이 택시 화면 밖으로 잘리지 않게, 지도 출처가 펼쳐진 동안 확대·축소 단추를 덮지 않게 */
+.taxi .driver-box .big { overflow-wrap: anywhere; }
+.maplibregl-ctrl-top-right { max-width: calc(100% - 64px); }
