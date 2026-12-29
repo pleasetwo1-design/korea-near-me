@@ -901,7 +901,7 @@
   const ROMAN_KIND = [["박물관", "bakmulgwan"], ["미술관", "misulgwan"], ["기념관", "ginyeomgwan"], ["전시관", "jeonsigwan"], ["과학관", "gwahakgwan"], ["문화관", "munhwagwan"], ["도서관", "doseogwan"],
     ["경찰서", "gyeongchalseo"], ["지구대", "jigudae"], ["파출소", "pachulso"], ["약국", "yakguk"], ["한의원", "hanuiwon"], ["의원", "uiwon"], ["병원", "byeongwon"], ["공원", "gongwon"], ["시장", "sijang"]];
   function spaceRoman(p) {
-    return ROMAN_KIND.reduce((r, [ko, en]) => (p.n.includes(ko) ? r.replace(new RegExp("([a-z]{3,})(" + en + ")(?![a-z])", "gi"), "$1 $2") : r), p.r);
+    return ROMAN_KIND.reduce((r, [ko, en]) => (p.n.includes(ko) && !(ko === "의원" && p.n.includes("한의원")) ? r.replace(new RegExp("([a-z]{3,})(" + en + ")(?![a-z])", "gi"), "$1 $2") : r), p.r);
   }
   const isRoman = (p) => lang !== "ko" && cat !== "events" && !!p.r && p.r !== p.n && title(p) === spaceRoman(p);
   const koLine = (p) => (isRoman(p) ? `<div class="li-ko" lang="ko">${esc(p.n)}</div>` : "");
@@ -976,7 +976,7 @@
       ul.appendChild(back);
     }
     items.forEach((p) => {
-      let sub = [typeLabel(p), lang === "ko" ? p.a : noBankAtm(p) ? "" : p.n].filter((v) => v && String(v).trim()).join(" · ");
+      let sub = [typeLabel(p), lang === "ko" ? p.a : noBankAtm(p) || isRoman(p) ? "" : p.n].filter((v) => v && String(v).trim()).join(" · ");
       let depts = "";
       if (cat === "medical" && p.x.d && p.x.d.length) {
         const names = [...new Set(p.x.d.map((d) => (typeof d === "number" ? (meta.depts || [])[d] : d)).filter(Boolean).map(dept))];
