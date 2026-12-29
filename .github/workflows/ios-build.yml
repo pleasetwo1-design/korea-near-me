@@ -22,6 +22,9 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           python3 build_www.py
+          # 시험 빌드에만: 화면을 차례로 여는 스크립트를 끼워 넣음
+          cp ci/shots.js www/shots.js
+          python3 -c "import pathlib; p=pathlib.Path('www/index.html'); s=p.read_text(encoding='utf-8'); assert '</body>' in s; p.write_text(s.replace('</body>', '<script src=\"shots.js\"></script></body>'), encoding='utf-8')"
           npx cap sync ios
       - name: 빌드
         working-directory: ios-app/ios/App
@@ -38,10 +41,36 @@ jobs:
           xcrun simctl privacy "$UDID" grant location com.gotganlink.koreanearme
           xcrun simctl location "$UDID" set 37.5663,126.9779
           xcrun simctl launch "$UDID" com.gotganlink.koreanearme
-          sleep 45
-          mkdir shots && xcrun simctl io "$UDID" screenshot shots/home.png
+          mkdir shots
+          shot() { xcrun simctl io "$UDID" screenshot "shots/$1.png"; }
+          sleep 40; shot 1_first
+          sleep 28; shot 3_detail
+          sleep 30; shot 4_taxi
+          sleep 30; shot 5_sos
+          sleep 30; shot 2_map
       - uses: actions/upload-artifact@v4
         with:
           name: ios-screens
           path: shots
           retention-days: 7
+
+  publish-shots:
+    # 화면 사진만 ios-shots 가지에 올린다(산출물 저장 주소를 못 여는 작업 환경에서 보기 위해).
+    needs: simulator
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: ios-screens
+          path: shots
+      - name: ios-shots 가지에 올리기
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          cd shots
+          git init -q -b ios-shots
+          git add -- *.png
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -qm "시뮬레이터 화면 ${GITHUB_SHA::9}"
+          git push -qf "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY}.git" ios-shots
