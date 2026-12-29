@@ -444,28 +444,28 @@
     동대문경찰서: [37.58514, 127.04577], 동작경찰서: [37.51312, 126.9428], 마포경찰서: [37.55081, 126.95433], 방배경찰서: [37.49466, 126.98328],
     서부경찰서: [37.60204, 126.92125], 성동경찰서: [37.56172, 127.03621], 성북경찰서: [37.58972, 127.01625], 양천경찰서: [37.51667, 126.86565],
     영등포경찰서: [37.52598, 126.90091], 용산경찰서: [37.54115, 126.96774], 은평경찰서: [37.6284, 126.92847], 종로경찰서: [37.57185, 126.9842],
-    중랑경찰서: [37.61854, 127.10449], 중부경찰서: [37.56004, 126.97971], 동천파출소: [35.17098, 126.86439],
+    중랑경찰서: [37.61854, 127.10449], 중부경찰서: [37.56004, 126.97971], 혜화경찰서: [37.5742, 127.0188], 동천파출소: [35.17098, 126.86439],
   };
   const polName = (r) => r[2].replace(/^서울(특별시)?\s*/, "");
   const apart = (a, b) => Math.hypot((a[0] - b[0]) * 111, (a[1] - b[1]) * 89);
   const wrongPolice = (r) => { const ok = SURE[polName(r)]; if (!ok) return false; const d = apart(r, ok); return d > 0.15 && d < 10; };
-  // 없어진 관광경찰(자료에 '관광경철대'로 잘못 적힌 것 포함)도 뺀다
-  const fixPolice = (rows) => rows.filter((r) => !wrongPolice(r) && !/관광경[찰철]/.test(r[2]) && !/Tourist Police/i.test(r[3]));
-  // 급할 때 화면: 확인한 곳은 남기고, 그 밖에 같은 이름이 여러 자리(150m~5km)면 어느 것이 맞는지 알 수 없어 뺀다
-  function surePolice(rows) {
-    const byName = {};
-    rows.forEach((r) => (byName[polName(r)] = byName[polName(r)] || []).push(r));
-    return rows.filter((r) => {
-      const same = byName[polName(r)];
-      if (same.some((o) => apart(o, r) > 0.15 && apart(o, r) < 5)) return false;
-      return same.find((o) => apart(o, r) <= 0.15) === r; // 같은 곳이 두 번 적힌 것은 하나만
-    });
-  }
+  // 혜화경찰서는 신청사 공사(2028년 11월 예정) 동안 종로 375 임시청사(서울경찰청 안내). 자료에 맞는 점이 없어 새로 찍는다.
+  // 자리는 공공자료의 종로 365·367번지 좌표에서 어림한 것(오차 50m 안팎)
+  const HYEHWA = [37.5742, 127.0188, "서울혜화경찰서", "Seoul Hyehwa Police Station", "서울특별시 종로구 종로 375", "", { t: "station", nm: { en: "Seoul Hyehwa Police Station" } }];
+  // 망원로2길 63은 경찰서가 아니라 망원파출소(서울경찰청 안내)인데 자료에 '마포경찰서'로 적혀 있다
+  const mangwon = (r) => (r[2] === "마포경찰서" && /망원로2길 63/.test(r[4])
+    ? [r[0], r[1], "망원파출소", "Mangwon Police Substation", r[4], r[5], { t: "box" }] : r);
+  const fixPolice = (rows, key) => {
+    // 없어진 관광경찰(자료에 '관광경철대'로 잘못 적힌 것 포함)도 뺀다
+    const out = rows.map(mangwon).filter((r) => !wrongPolice(r) && !/관광경[찰철]/.test(r[2]) && !/Tourist Police/i.test(r[3]));
+    if (key === "1878_6350" && !out.some((r) => polName(r) === "혜화경찰서")) out.push(HYEHWA.slice());
+    return out;
+  };
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
       tileCache[id] = fetch("data/" + id + ".json").then((r) => (r.ok ? r.json() : [])).catch(() => [])
-        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows) : rows))
+        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : rows))
         .then((rows) => (tileCache[id] = rows));
     }
     return Promise.resolve(tileCache[id]);
