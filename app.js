@@ -513,7 +513,8 @@
     if (!tileCache[id]) {
       tileCache[id] = getJson("data/" + id + ".json", undefined, [])
         .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : layer === "stay" ? dedupeStay(rows) : rows))
-        .then((rows) => (tileCache[id] = rows), () => { netFail++; delete tileCache[id]; return []; });
+        // 박물관 영문 이름만 못 받았으면 이 칸은 기억하지 않고 다음에 다시 받는다
+        .then((rows) => { if (layer === "museum" && !museumNames) delete tileCache[id]; else tileCache[id] = rows; return rows; }, () => { netFail++; delete tileCache[id]; return []; });
     }
     return Promise.resolve(tileCache[id]);
   }
@@ -778,7 +779,8 @@
     const el = document.getElementById("usdRate");
     el.hidden = true;
     if (cat !== "atm") return;
-    if (!usd) usd = fetch("data/usd.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+    // 못 받은 것은 기억하지 않는다(다음에 ATM을 열면 다시 받음)
+    if (!usd) usd = fetch("data/usd.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).catch(() => { usd = null; return null; });
     usd.then((u) => {
       if (cat !== "atm" || !u || !(u.krw > 0) || !(Date.now() - Date.parse(u.date) < 8 * 864e5)) return;
       el.textContent = "💵 " + t("usd_rate").replace("{r}", Math.round(u.krw).toLocaleString("en-US")).replace("{d}", u.date) + " ";
@@ -1064,7 +1066,7 @@
     fitHead();
     ul.innerHTML = "";
     if (netErr) ul.appendChild(netRow()); // 일부만 받았을 때도 빠진 곳이 있음을 알림
-    if (nearby && !subset && items.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t("none_in_view"); ul.appendChild(li); }
+    if (nearby && !netErr && !subset && items.length) { const li = document.createElement("li"); li.className = "empty"; li.textContent = t("none_in_view"); ul.appendChild(li); }
     if (!items.length) {
       if (netErr) return;
       ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : openOnly && hasHours() ? "open_none" : "no_results"))}</li>`;
@@ -1534,12 +1536,13 @@
     Promise.all(s.layers.map((l) => nearestOf(l, s.layers.length > 1 ? 1 : 2))).then((lists) => {
       if (my !== sitSeq) return;
       const found = [].concat(...lists), el = box.querySelector(".st-places");
-      if (!found.length && (netFail !== f0 || !meta)) {
-        el.innerHTML = `<p>📡 ${esc(t("net_fail"))}</p><button class="btn" type="button">${esc(t("map_retry"))}</button>`;
-        el.querySelector("button").onclick = () => { if (!meta) loadMeta(); setTimeout(() => showSituation(id), meta ? 0 : 1500); };
-        return;
-      }
-      el.innerHTML = found.map((p, i) => `<button type="button" class="st-place" data-i="${i}"><span aria-hidden="true">${{ medical: "🏥", pharmacy: "💊", police: "🚓" }[p.cat.id]}</span><span><b>${esc(title(p))}</b><small>${p.st.today ? esc(p.st.today) + " " : ""}${stateTag(p)}</small></span><em>${showDist(p.d)} ›</em></button>`).join("");
+      // 일부만 못 받았어도 알린다(빠진 곳이 있거나 더 가까운 곳이 있을 수 있음)
+      const failed = netFail !== f0 || !meta;
+      const fail = `<p>📡 ${esc(t("net_fail"))}</p><button class="btn st-retry" type="button">${esc(t("map_retry"))}</button>`;
+      const again = () => { const b = el.querySelector(".st-retry"); if (b) b.onclick = () => { if (!meta) loadMeta(); setTimeout(() => showSituation(id), meta ? 0 : 1500); }; };
+      if (!found.length && failed) { el.innerHTML = fail; again(); return; }
+      el.innerHTML = found.map((p, i) => `<button type="button" class="st-place" data-i="${i}"><span aria-hidden="true">${{ medical: "🏥", pharmacy: "💊", police: "🚓" }[p.cat.id]}</span><span><b>${esc(title(p))}</b><small>${p.st.today ? esc(p.st.today) + " " : ""}${stateTag(p)}</small></span><em>${showDist(p.d)} ›</em></button>`).join("") + (failed ? fail : "");
+      again();
       el.querySelectorAll(".st-place").forEach((b) => b.addEventListener("click", () => {
         const p = found[+b.dataset.i];
         close();
