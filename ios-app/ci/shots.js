@@ -4,8 +4,8 @@
   const tap = (s) => { const el = q(s); if (el) el.click(); else console.log("shots: 없음 " + s); };
   const at = (sec, fn) => setTimeout(fn, sec * 1000 * (window.SHOTS_SPEED || 1));
   // 1) 0~45초: 첫 화면
-  at(50, () => tap("#list li"));                                  // 3) 장소 상세
-  at(80, () => tap("#btnDriver"));                                // 4) 택시 화면
-  at(110, () => { tap("#driverClose"); tap("#btnX"); tap("#sosBtn"); }); // 5) 긴급 전화
-  at(140, () => { tap("#phClose"); tap('.chip[data-group="health"], .chip[data-cat="pharmacy"]'); }); // 2) 지도(병원·약국)
+  at(60, () => tap("#list li"));                                  // 3) 장소 상세
+  at(110, () => tap("#btnDriver"));                                // 4) 택시 화면
+  at(160, () => { tap("#driverClose"); tap("#btnX"); tap("#sosBtn"); }); // 5) 긴급 전화
+  at(210, () => { tap("#phClose"); tap('.chip[data-group="health"], .chip[data-cat="pharmacy"]'); }); // 2) 지도(병원·약국)
 })();

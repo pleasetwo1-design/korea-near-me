@@ -43,11 +43,8 @@ jobs:
           xcrun simctl launch "$UDID" com.gotganlink.koreanearme
           mkdir shots
           shot() { xcrun simctl io "$UDID" screenshot "shots/$1.png"; }
-          sleep 40; shot 1_first
-          sleep 28; shot 3_detail
-          sleep 30; shot 4_taxi
-          sleep 30; shot 5_sos
-          sleep 30; shot 2_map
+          # 찍는 데 시간이 걸려 순서가 밀리므로, 일정하게 여러 장 찍고 골라 본다
+          for i in $(seq -w 1 20); do sleep 10; shot "s$i"; done
       - uses: actions/upload-artifact@v4
         with:
           name: ios-screens
