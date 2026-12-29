@@ -511,3 +511,4 @@ h1 { font-size: 22px; }
 /* 긴 이름이 택시 화면 밖으로 잘리지 않게, 지도 출처가 펼쳐진 동안 확대·축소 단추를 덮지 않게 */
 .taxi .driver-box .big { overflow-wrap: anywhere; }
 .maplibregl-ctrl-top-right { max-width: calc(100% - 64px); }
+.hint { top: 58px; } /* 오른쪽 위 지도 출처와 겹치지 않게 */
