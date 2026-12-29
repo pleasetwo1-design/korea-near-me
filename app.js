@@ -742,8 +742,11 @@
     if (cat === "stay" && layer === "stay") rows = rows.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
     const o = origin(), box = viewBox(0);
     const all = [];
+    // 행사는 전국에 몇십 건뿐이라 화면 안에 없으면 가까운 순으로 전국 것을 보여 준다(빈 화면 방지)
+    farEvents = false;
+    if (cat === "events" && mapState === "ok" && !rows.length) { rows = await loadEvents(); farEvents = true; if (my !== seq) return; }
     for (const r of rows) {
-      if (mapState === "ok" && !inBox(box, r[0], r[1])) continue;
+      if (!farEvents && mapState === "ok" && !inBox(box, r[0], r[1])) continue;
       all.push(place(c, r, o));
     }
     all.sort((a, b) => a.d - b.d);
@@ -898,11 +901,12 @@
   }
 
   // ---------- 목록 ----------
+  let farEvents = false; // 화면 안에 행사가 없어 전국 것을 보여 주는 중('지도 안 N곳'을 쓰지 않음)
   function renderList(items, total, subset) {
     updateSavedBtn();
     const c = catById(cat);
     document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
-    document.getElementById("nearbyCount").textContent = total && mapState === "ok" ? t("in_view").replace("{n}", total.toLocaleString()) : "";
+    document.getElementById("nearbyCount").textContent = total && mapState === "ok" && !(farEvents && cat === "events") ? t("in_view").replace("{n}", total.toLocaleString()) : "";
     const ul = document.getElementById("list");
     const box = document.getElementById("stayBox");
     if (cat === "stay") {
