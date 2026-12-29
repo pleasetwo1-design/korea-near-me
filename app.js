@@ -461,6 +461,16 @@
     if (key === "1878_6350" && !out.some((r) => polName(r) === "혜화경찰서")) out.push(HYEHWA.slice());
     return out;
   };
+  // 급할 때 화면: 확인한 곳은 남기고, 그 밖에 같은 이름이 여러 자리(150m~5km)면 어느 것이 맞는지 알 수 없어 뺀다
+  function surePolice(rows) {
+    const byName = {};
+    rows.forEach((r) => (byName[polName(r)] = byName[polName(r)] || []).push(r));
+    return rows.filter((r) => {
+      const same = byName[polName(r)];
+      if (same.some((o) => apart(o, r) > 0.15 && apart(o, r) < 5)) return false;
+      return same.find((o) => apart(o, r) <= 0.15) === r; // 같은 곳이 두 번 적힌 것은 하나만
+    });
+  }
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
