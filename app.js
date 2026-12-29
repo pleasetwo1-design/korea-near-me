@@ -438,7 +438,8 @@
   // 서울중부경찰서는 2024.6부터 퇴계로 67 임시청사(서울경찰청 안내). 다른 자리에 찍힌 '중부경찰서'는 뺀다.
   // 자료는 매일 새로 받으므로 읽을 때마다 거른다(자리가 조금 바뀌어도 150m 안이면 남김)
   const oldJungbu = (r) => /중부경찰서$/.test(r[2]) && r[0] > 37.5 && r[0] < 37.6 && r[1] > 126.9 && r[1] < 127.1 && Math.hypot((r[0] - 37.56004) * 111, (r[1] - 126.97971) * 89) > 0.15;
-  const fixPolice = (rows) => rows.filter((r) => !oldJungbu(r));
+  // 없어진 관광경찰(자료에 '관광경철대'로 잘못 적힌 것 포함)도 뺀다
+  const fixPolice = (rows) => rows.filter((r) => !oldJungbu(r) && !/관광경[찰철]/.test(r[2]) && !/Tourist Police/i.test(r[3]));
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
