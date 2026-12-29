@@ -753,19 +753,19 @@ Object.assign(window.DEPT, {
   };
   for (const l in L) if (window.I18N[l]) { window.I18N[l].search_short = L[l][0]; window.I18N[l].sos_do = L[l][1]; window.I18N[l].find_addr = L[l][2]; }
 })();
-// 12/24 목록 크게 보기: 단추 글(짧은 것)과 화면 읽기용 이름
+// 12/24 목록 크게 보기: 단추 글(짧은 것)과 화면 읽기용 이름. 12/29: 지도를 덮지 않으므로 '작게'
 (function () {
   const L = {
-    en: ["List", "Map", "Full list", "Show map"],
-    ja: ["一覧", "地図", "一覧を大きく表示", "地図を表示"],
-    "zh-CN": ["列表", "地图", "完整列表", "显示地图"],
-    "zh-TW": ["清單", "地圖", "完整清單", "顯示地圖"],
-    fr: ["Liste", "Carte", "Liste complète", "Afficher la carte"],
-    es: ["Lista", "Mapa", "Lista completa", "Mostrar mapa"],
-    pt: ["Lista", "Mapa", "Lista completa", "Mostrar mapa"],
-    de: ["Liste", "Karte", "Vollständige Liste", "Karte anzeigen"],
-    ru: ["Список", "Карта", "Полный список", "Показать карту"],
-    ko: ["목록 크게", "지도 보기", "목록 크게 보기", "지도 보기"],
+    en: ["List", "List", "Larger list", "Smaller list"],
+    ja: ["一覧", "一覧", "一覧を大きく表示", "一覧を小さくする"],
+    "zh-CN": ["列表", "列表", "放大列表", "缩小列表"],
+    "zh-TW": ["清單", "清單", "放大清單", "縮小清單"],
+    fr: ["Liste", "Liste", "Agrandir la liste", "Réduire la liste"],
+    es: ["Lista", "Lista", "Ampliar la lista", "Reducir la lista"],
+    pt: ["Lista", "Lista", "Ampliar a lista", "Reduzir a lista"],
+    de: ["Liste", "Liste", "Liste vergrößern", "Liste verkleinern"],
+    ru: ["Список", "Список", "Увеличить список", "Уменьшить список"],
+    ko: ["목록 크게", "목록 작게", "목록 크게 보기", "목록 작게 보기"],
   };
   for (const l in L) if (window.I18N[l]) { window.I18N[l].to_list = L[l][0]; window.I18N[l].to_map = L[l][1]; window.I18N[l].to_list_long = L[l][2]; window.I18N[l].to_map_long = L[l][3]; }
 })();
@@ -892,4 +892,10 @@ Object.entries({"en": ["We don't have a street address for this place. Show the 
     ru: "Нет связи. Не удалось загрузить.",
   };
   for (const l in L) if (window.I18N[l]) window.I18N[l].net_fail = L[l];
+})();
+
+/* 12/29 첫 화면 '가': 목록 머리줄의 짧은 개수 */
+(function () {
+  const L = { en: "{n}", ja: "{n}件", "zh-CN": "{n} 处", "zh-TW": "{n} 處", fr: "{n}", es: "{n}", pt: "{n}", de: "{n}", ru: "{n}", ko: "{n}곳" };
+  for (const l in L) if (window.I18N[l]) window.I18N[l].count_n = L[l];
 })();

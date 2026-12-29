@@ -121,8 +121,8 @@
       });
     } catch (e) { mapFail(); return; } // 지도를 못 그리는 기기(WebGL 없음)
     map = m;
-    // 출처는 왼쪽 아래 작은 ⓘ 버튼으로 접어 둔다(내 위치 버튼과 겹치지 않게). 문구는 지도 스타일이 주는 그대로.
-    m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+    // 출처는 오른쪽 위 작은 ⓘ 버튼으로 접어 둔다(내 위치 버튼과 겹치지 않게). 문구는 지도 스타일이 주는 그대로.
+    m.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
     m.once("load", () => setTimeout(() => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } }, 5000)); // 출처를 5초 보인 뒤 접음(법무 12/27)
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
     m.on("moveend", (e) => {
@@ -303,6 +303,7 @@
   }
   function setCat(id) {
     if (!id || id === cat) return false;
+    closeSearch();
     cat = id;
     tap("cat:" + cat);
     store.set("knm-cat", cat);
@@ -618,12 +619,14 @@
     }
     map.on("click", "places-one", (e) => {
       if (map.queryRenderedFeatures(e.point, { layers: ["places-group"] }).length) return; // 숫자 묶음을 누른 것
-      const p = shown[e.features[0].properties.i]; if (p) { select(p); openDetail(p); }
+      if (map.queryRenderedFeatures(e.point, { layers: ["picked-pin"] }).length) return; // 고른 곳의 큰 핀이 위에 있음
+      const p = shown[e.features[0].properties.i]; if (p) tapPin(p);
     });
+    map.on("click", "picked-pin", () => { if (picked) { const p = picked; select(p); openDetail(p); } }); // 고른 핀을 한 번 더 누르면 상세
     map.on("click", (e) => { // PC에서는 창을 띄운 채 다른 핀이나 목록을 바로 누를 수 있고, 빈 곳을 누르면 닫힌다
       if (detailOpen() && !map.queryRenderedFeatures(e.point, { layers: ["places-one", "places-group", "grid-group", "picked-pin"] }).length) closeDetail();
     });
-    for (const id of ["places-group", "places-count", "places-one", "grid-group", "grid-count"]) {
+    for (const id of ["places-group", "places-count", "places-one", "picked-pin", "grid-group", "grid-count"]) {
       map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
       map.on("mouseleave", id, () => { map.getCanvas().style.cursor = ""; });
     }
@@ -671,6 +674,32 @@
     setSrc("picked", pickedData());
     document.querySelectorAll("#list li.on").forEach((x) => x.classList.remove("on"));
     if (p) { const li = document.querySelector(`#list li[data-i="${p.i}"]`); if (li) li.classList.add("on"); }
+  }
+  // 휴대폰: 지도 표시를 누르면 목록에서 그곳을 노랗게 하고 맨 위로 올린다(12/29 사장님 '가'). 상세는 그 줄(또는 큰 핀)을 누름
+  // PC와 상세 창이 이미 떠 있을 때는 전처럼 상세를 연다
+  function tapPin(p) {
+    select(p);
+    if (wide.matches || detailOpen()) { openDetail(p); return; }
+    showRow();
+  }
+  const pickKey = (p) => p.cat.id + ":" + p.lat + "," + p.lon + p.n;
+  // 고른 곳이 아직 안 그려진 줄에 있으면 거기까지 그림
+  function rowFor(p) {
+    const li = () => document.querySelector(`#list li[data-i="${p.i}"]`);
+    if (!li() && shown[p.i] === p) { listN = Math.max(listN, Math.ceil((p.i + 1) / PAGE) * PAGE); renderList(shown.slice(0, listN), shown.length); }
+    return li();
+  }
+  function showRow() {
+    if (!picked) return;
+    const li = rowFor(picked);
+    if (li) sheet.scrollTop += li.getBoundingClientRect().top - document.getElementById("sheetHead").getBoundingClientRect().bottom;
+  }
+  // 목록을 새로 만든 뒤: 고른 곳이 그대로 있으면 표시를 잇고, 지도에서 벗어났으면 지운다(지도와 목록이 늘 같게)
+  function syncPick() {
+    if (!picked || detailOpen()) return;
+    const key = pickKey(picked), p = shown.find((x) => pickKey(x) === key);
+    picked = p || null;
+    setSrc("picked", pickedData());
   }
   function showOnly(idx) {
     renderList(idx.map((i) => shown[i]).filter(Boolean), shown.length, true);
@@ -730,7 +759,8 @@
     select(null);
     checkNet();
     renderList(shown.slice(0, listN), shown.length);
-    document.getElementById("nearbyCount").textContent = shown.length && !netErr ? t("search_n").replace("{n}", shown.length.toLocaleString()) : "";
+    document.getElementById("nearbyCount").textContent = shown.length && !netErr ? t("count_n").replace("{n}", shown.length.toLocaleString()) : "";
+    fitHead();
     if (!shown.length && !netErr && !(openOnly && hasHours())) document.getElementById("list").innerHTML = `<li class="empty">${esc(t("search_none"))}</li>`;
   }
 
@@ -799,6 +829,7 @@
       gridMode = true;
       shown.forEach((p, i) => { p.i = i; });
       listN = PAGE;
+      syncPick();
       const only = openOnly && hasHours();
       hint(only ? t("open_zoom") : ""); // 지역별 숫자는 문 닫은 곳도 센 것이라 알려 줌
       checkNet();
@@ -828,8 +859,9 @@
     drawPlaces();
     checkNet();
     if (keep === true) return;
-    if (!detailOpen()) select(null);
+    syncPick();
     renderList(shown.slice(0, listN), shown.length);
+    if (scrollPick) { scrollPick = false; showRow(); }
   }
 
   // 나라 코드(SG, GB...) → 고른 언어의 나라 이름
@@ -982,7 +1014,7 @@
     updateSavedBtn();
     const c = catById(cat);
     document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
-    document.getElementById("nearbyCount").textContent = total && !netErr && mapState === "ok" && !(farEvents && cat === "events") ? t("in_view").replace("{n}", total.toLocaleString()) : "";
+    document.getElementById("nearbyCount").textContent = total && !netErr && mapState === "ok" && !(farEvents && cat === "events") ? t("count_n").replace("{n}", total.toLocaleString()) : "";
     const ul = document.getElementById("list");
     const box = document.getElementById("stayBox");
     if (cat === "stay") {
@@ -992,8 +1024,8 @@
       document.getElementById("stayToggle").onclick = () => { stayHome = !stayHome; refresh(); };
     } else box.hidden = true;
     drawOpenBtn();
-    // 약국·병원은 문 연 곳 가운데 가장 가까운 곳 먼저(기획 12/27). 없으면 그냥 가장 가까운 곳
-    if (!subset) drawNear(((cat === "pharmacy" || cat === "medical") && shown.find((p) => p.st && p.st.o === true)) || items[0]);
+    drawFindBtn();
+    fitHead();
     ul.innerHTML = "";
     if (netErr) ul.appendChild(netRow()); // 일부만 받았을 때도 빠진 곳이 있음을 알림
     if (!items.length) {
@@ -1028,6 +1060,7 @@
       const li = document.createElement("li");
       li.dataset.i = p.i;
       if (p.shut) li.classList.add("shut");
+      if (picked && pickKey(picked) === pickKey(p)) li.classList.add("on");
       badge = `<span class="st">${stateTag(p)}</span>` + badge;
       li.innerHTML = `<span class="num">${catIcon(cat)}</span>
         <div class="li-main"><div class="li-name${isRoman(p) ? " two" : ""}">${badge}${esc(title(p))}</div>${koLine(p)}<div class="li-sub">${PIN_SVG}${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
@@ -1043,16 +1076,6 @@
       ul.appendChild(more);
     } else if (!subset) unknownBtn(ul);
   }
-  // 가장 가까운 곳 한 장. 없을 때도 자리는 지킨다(지도 크기가 바뀌면 '화면 안의 곳'이 달라짐)
-  let nearP = null;
-  function drawNear(p) {
-    const b = document.getElementById("nearCard");
-    nearP = p || null;
-    b.classList.toggle("none", !p);
-    b.innerHTML = p ? `<span class="near-ic">${catIcon(cat)}</span>
-      <span class="near-main"><span class="near-name${isRoman(p) ? " two" : ""}">${stateTag(p)}${esc(title(p))}</span>${koLine(p)}<span class="near-dist">${PIN_SVG}${fmtDist(p.d)}</span></span><span class="chev" aria-hidden="true"></span>` : "";
-  }
-  document.getElementById("nearCard").addEventListener("click", () => { if (nearP) { select(nearP); openDetail(nearP); } });
   function unknownBtn(ul) {
     if (!unknownRows.length) return;
     const li = document.createElement("li");
@@ -1067,7 +1090,48 @@
     b.textContent = t("open_only");
     b.setAttribute("aria-pressed", String(openOnly));
   }
-  document.getElementById("openBtn").addEventListener("click", () => { openOnly = !openOnly; drawOpenBtn(); refresh(); });
+  document.getElementById("openBtn").addEventListener("click", () => { openOnly = !openOnly; drawOpenBtn(); sheet.scrollTop = 0; refresh(); });
+
+  // ---------- 돋보기(12/29 사장님 '가'): 이름을 알고 찾는 숙소·대사관·볼거리에만 ----------
+  const FIND_CATS = ["stay", "embassy", "events", "museum"];
+  let searchOpen = false, upBeforeSearch = false;
+  function drawFindBtn() {
+    const b = document.getElementById("findBtn");
+    b.hidden = !FIND_CATS.includes(cat);
+    b.setAttribute("aria-expanded", String(searchOpen));
+    b.setAttribute("aria-label", t("search_ph"));
+    document.getElementById("findRow").hidden = !searchOpen;
+  }
+  function openSearch() {
+    searchOpen = true;
+    upBeforeSearch = listUp;
+    drawFindBtn();
+    setListUp(true); // 글자판이 올라와도 검색 칸이 보이게
+    sheet.scrollTop = 0;
+    document.getElementById("q").focus();
+    fitHead();
+  }
+  function closeSearch() {
+    if (!searchOpen) return false;
+    searchOpen = false;
+    const box = document.getElementById("q"), had = query;
+    box.value = ""; box.blur(); query = "";
+    document.getElementById("qClear").hidden = true;
+    drawFindBtn();
+    setListUp(upBeforeSearch);
+    if (had) refresh();
+    return true;
+  }
+  document.getElementById("findBtn").addEventListener("click", () => { if (!closeSearch()) openSearch(); });
+  // 머리줄이 좁은 화면·긴 말에서 넘치면: 글자를 줄이고, 그래도 넘치면 분류 이름(위 단추에 이미 있음)을 숨긴다
+  function fitHead() {
+    const h = document.getElementById("sheetHead"), n = document.getElementById("nearbyCount");
+    h.classList.remove("tight", "tighter");
+    const over = () => h.scrollWidth > h.clientWidth + 1 || n.scrollWidth > n.clientWidth + 1;
+    if (over()) h.classList.add("tight");
+    if (over()) h.classList.add("tighter");
+  }
+  addEventListener("resize", () => fitHead());
 
   // ---------- 저장한 곳(12/22) ----------
   // 이 휴대폰(localStorage)에만 저장. 최대 50곳. 서버로 보내지 않음
@@ -1443,9 +1507,7 @@
       el.querySelectorAll(".st-place").forEach((b) => b.addEventListener("click", () => {
         const p = found[+b.dataset.i];
         close();
-        document.getElementById("q").value = "";
-        document.getElementById("qClear").hidden = true;
-        query = "";
+        closeSearch();
         if (!setCat(p.cat.id)) refresh();
         select(p);
         openDetail(p);
@@ -1489,9 +1551,7 @@
     box.querySelectorAll(".sos-link").forEach((b) => b.addEventListener("click", () => {
       document.getElementById("phrases").hidden = true;
       // 앞서 찾던 이름이 남아 있으면 병원·약국이 걸러져 비어 보이므로 지운다
-      document.getElementById("q").value = "";
-      document.getElementById("qClear").hidden = true;
-      query = "";
+      closeSearch();
       if (!setCat(b.dataset.cat)) refresh();
     }));
     document.getElementById("phrases").hidden = false;
@@ -1572,7 +1632,6 @@
       if (query || !inBox(viewBox(0), p.lat, p.lon)) map.panTo([p.lon, p.lat]);
       return;
     }
-    document.body.classList.add("peek"); // 목록을 올려 두었으면 창이 떠 있는 동안만 지도를 보인다
     const keep = inBox(viewBox(0), p.lat, p.lon), zoom = gridMode || map.getZoom() < 13 ? 15 : map.getZoom();
     const move = () => {
       const m = document.getElementById("map").getBoundingClientRect();
@@ -1588,7 +1647,6 @@
   function closeDetail() {
     if (cardWatch) { cardWatch.disconnect(); cardWatch = null; }
     document.getElementById("detail").hidden = true;
-    document.body.classList.remove("peek");
   }
   document.getElementById("detail").addEventListener("click", (e) => { if (e.target.id === "detail") closeDetail(); });
 
@@ -1750,89 +1808,46 @@
   }
   document.getElementById("locate").addEventListener("click", locate);
 
-  // ---------- 목록을 위로 올려 크게 보기(사장님 12/24) ----------
-  // 목록을 위로 밀거나 머리줄을 누르면 지도를 덮고, 아래로 밀거나 다시 누르면 지도가 나온다.
-  // 지도 크기는 그대로 두고 목록만 위로 겹친다(지도가 작아지면 '화면 안의 곳'이 바뀌어 목록이 달라짐).
+  // ---------- 목록 크게 보기(12/29 사장님 '가') ----------
+  // 지도를 덮지 않는다. 목록은 화면의 절반까지만 커지고 지도는 늘 보인다(style.css body.list-big).
+  // 지도가 작아지면 '화면 안의 곳'도 바뀌므로 목록은 지도에 보이는 곳으로 다시 만든다.
   // PC 두 칸 화면(900px 이상)에는 없다.
-  let listUp = false;
-  const sheet = document.getElementById("sheet"), mapBox = document.querySelector(".mapwrap"), wide = window.matchMedia("(min-width: 900px)");
-  let mapH = 0, settleTimer = 0;
+  let listUp = false, scrollPick = false;
+  const sheet = document.getElementById("sheet"), wide = window.matchMedia("(min-width: 900px)");
   function drawListToggle() {
     const b = document.getElementById("listToggle");
     b.textContent = listUp ? "▼ " + t("to_map") : "▲ " + t("to_list");
     b.setAttribute("aria-label", t(listUp ? "to_map_long" : "to_list_long"));
     b.setAttribute("aria-expanded", String(listUp));
   }
-  function setLift(px) { document.body.style.setProperty("--lift", px + "px"); }
-  // 지도 높이를 재서 붙잡아 둔다. 이미 겹쳐 있으면 잠깐 풀고 다시 잰다(화면을 돌렸을 때)
-  function holdMap() {
-    document.body.classList.remove("lifting", "settling");
-    mapH = mapBox.getBoundingClientRect().height;
-    document.body.style.setProperty("--map-h", mapH + "px");
-    document.body.classList.add("lifting");
-  }
   function setListUp(up) {
     if (up && wide.matches) return;
-    if (!document.body.classList.contains("lifting")) {
-      if (!up) return;
-      setLift(0); holdMap();
-      void sheet.offsetHeight; // 0에서 시작해 움직이게
-    }
+    const changed = up !== listUp;
     listUp = up;
-    mapBox.inert = up; // 가려진 지도 단추로 초점이 가지 않게
+    document.body.classList.toggle("list-big", up);
     drawListToggle();
-    document.body.classList.add("settling");
-    setLift(up ? mapH : 0);
-    clearTimeout(settleTimer);
-    settleTimer = setTimeout(() => {
-      document.body.classList.remove("settling");
-      if (!listUp) document.body.classList.remove("lifting");
-    }, 260);
+    fitHead();
+    if (!changed || map.blank) return;
+    map.resize(); // moveend가 와서 목록을 다시 만든다
+    if (picked && !query) {
+      scrollPick = true;
+      if (!inBox(viewBox(-0.08), picked.lat, picked.lon)) map.panTo([picked.lon, picked.lat], { duration: 0 });
+    }
   }
-  document.getElementById("sheetHead").addEventListener("click", () => setListUp(!listUp));
+  document.getElementById("sheetHead").addEventListener("click", (e) => { if (!e.target.closest("#openBtn, #findBtn")) setListUp(!listUp); });
   (function () {
-    let y0 = 0, x0 = 0, lift0 = 0, lift = 0, mode = "", inHead = false, lastY = 0, lastT = 0, v = 0;
-    sheet.addEventListener("touchstart", (e) => {
-      mode = wide.matches || e.touches.length > 1 || (e.target.closest("input") && e.target === document.activeElement) ? "no" : "";
-      y0 = lastY = e.touches[0].clientY; x0 = e.touches[0].clientX; lastT = e.timeStamp; v = 0;
-      inHead = !!e.target.closest("#sheetHead");
-    }, { passive: true });
-    sheet.addEventListener("touchmove", (e) => {
-      if (mode === "no") return;
-      const y = e.touches[0].clientY, dy = y - y0, dx = e.touches[0].clientX - x0;
-      if (!mode) {
-        if (!dx && !dy) return;
-        // 지도가 보일 때 위로 밀면 목록이 올라오고, 목록이 덮었을 때는 맨 위에서 아래로 밀어야 내려간다. 나머지는 보통 스크롤
-        const mine = Math.abs(dy) > Math.abs(dx) && (inHead || (listUp ? dy > 0 && sheet.scrollTop <= 0 : dy < 0));
-        if (!mine || !e.cancelable) { mode = "no"; return; }
-        mode = "drag";
-        clearTimeout(settleTimer);
-        if (!document.body.classList.contains("lifting")) { setLift(0); holdMap(); }
-        document.body.classList.remove("settling");
-        lift0 = lift = listUp ? mapH : 0;
-      }
+    const head = document.getElementById("sheetHead");
+    let y0 = null;
+    head.addEventListener("touchstart", (e) => { y0 = e.touches.length === 1 ? e.touches[0].clientY : null; }, { passive: true });
+    head.addEventListener("touchend", (e) => {
+      if (y0 === null || wide.matches) return;
+      const dy = e.changedTouches[0].clientY - y0;
+      y0 = null;
+      if (Math.abs(dy) < 30) return; // 누른 것
       e.preventDefault();
-      lift = Math.max(0, Math.min(mapH, lift0 - dy));
-      setLift(lift);
-      if (e.timeStamp > lastT) v = (lastY - y) / (e.timeStamp - lastT);
-      lastY = y; lastT = e.timeStamp;
-    }, { passive: false });
-    const end = (e) => {
-      if (mode !== "drag") return;
-      mode = "";
-      if (e.type === "touchcancel") { setListUp(listUp); return; }
-      if (e.timeStamp - lastT > 100) v = 0; // 멈췄다가 뗀 것
-      const flick = Math.abs(v) > 0.3;
-      setListUp(flick ? v > 0 : listUp ? lift > mapH * 0.75 : lift > mapH * 0.25);
-    };
-    sheet.addEventListener("touchend", end);
-    sheet.addEventListener("touchcancel", end);
-    window.addEventListener("resize", () => {
-      if (!document.body.classList.contains("lifting") || mode === "drag") return;
-      if (wide.matches) { setListUp(false); return; }
-      holdMap();
-      setLift(listUp ? mapH : 0);
+      setListUp(dy < 0);
     });
+    wide.addEventListener("change", () => { if (wide.matches) setListUp(false); });
   })();
 
   // ---------- 시작 ----------
@@ -1873,8 +1888,8 @@
     };
     window.ggExitMsg = () => t("exit_again");
     window.gtBack = () => {
-      if (box.value) { box.value = ""; box.blur(); run(); return true; }
-      if (listUp) { setListUp(false); return true; } // 목록이 지도를 덮고 있으면 먼저 내린다
+      if (closeSearch()) return true;
+      if (listUp) { setListUp(false); return true; } // 목록을 크게 보고 있으면 먼저 작게
       return false;
     };
     // PC 뒤로(12/22 개발전략 기준): 휴대폰은 exit-guard.js(v4.1.3)가 위 두 훅으로 처리하므로 PC에서만 켠다.
@@ -1886,7 +1901,7 @@
       // 12/23: 기록 수를 '열려 있는 것의 수'에 맞춘다. 창이 잇달아 닫히고 열릴 때 history.back()이 뒤늦게 실행돼
       // 새 창의 기록이 지워지고, 다음 뒤로가기에서 앱 밖으로 나가던 오류를 막는다(저장한 곳 → 상세 → 뒤로)
       const depth = () => (history.state && history.state.knmOv) || 0; // 지금 서 있는 기록의 깊이
-      const want = () => ["driver", "phrases", "detail", "menu"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (box.value ? 1 : 0) + (listUp ? 1 : 0);
+      const want = () => ["driver", "phrases", "detail", "menu"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (searchOpen ? 1 : 0) + (listUp && !(searchOpen && !upBeforeSearch) ? 1 : 0);
       let busy = 0, last = 0, tm = 0; // busy: 우리가 부른 이동이 끝나기를 기다리는 중
       const sync = () => {
         if (busy) return;
@@ -1899,8 +1914,7 @@
       if (depth()) history.replaceState(null, ""); // 창이 열린 채 새로 고친 경우
       const mo = new MutationObserver(later);
       ["detail", "phrases", "driver"].forEach((id) => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ["hidden"] }); });
-      box.addEventListener("input", later);
-      clr.addEventListener("click", later);
+      mo.observe(document.getElementById("findBtn"), { attributes: true, attributeFilter: ["aria-expanded"] });
       mo.observe(document.getElementById("listToggle"), { attributes: true, attributeFilter: ["aria-expanded"] });
       window.addEventListener("popstate", () => {
         if (busy) { clearTimeout(busy); busy = 0; last = depth(); later(); return; }
