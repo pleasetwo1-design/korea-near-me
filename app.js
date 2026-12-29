@@ -19,10 +19,25 @@
     { id: "atm", icon: "🏧", hex: "#5f6b7a" },
     { id: "stay", icon: "🏠", hex: "#8e4ec6" },
     { id: "events", icon: "🎉", hex: "#d6409f" },
+    { id: "museum", icon: "🏛️", hex: "#7048e8" },
     { id: "police", icon: "👮", hex: "#1d3b8b" },
     { id: "embassy", icon: "🏳️", hex: "#b7791f" },
     { id: "park", icon: "🌳", hex: "#2f9e44" },
   ];
+  // 화면에 보이는 단추(12/27 사장님: 줄이고 순서 바꾸기). 둘을 묶은 단추는 안에서 고른다. 자료 분류(CATS)는 그대로
+  const GROUPS = [
+    { id: "toilet", m: ["toilet"] },
+    { id: "pharmacy", m: ["pharmacy"] },
+    { id: "medical", m: ["medical"] },
+    { id: "wifi", m: ["wifi"] },
+    { id: "atm", m: ["atm"] },
+    { id: "stay", m: ["stay"] },
+    { id: "see", icon: "🎭", m: ["events", "museum"] },
+    { id: "safety", icon: "👮", m: ["police", "embassy"] },
+    { id: "park", m: ["park"] },
+    { id: "food", m: ["food"] },
+  ];
+  const FIRST = 4; // 첫 줄에 나오는 단추 수
   const DEPT_ORDER = ["en", "ja", "zh-CN", "zh-TW", "fr", "es", "pt", "de", "ru"];
   const SEOUL = [37.5665, 126.978];
   const MIN_ZOOM = 7;     // 모든 분류 공통: 이보다 멀리 보면 "확대하세요" 안내
@@ -108,7 +123,7 @@
     map = m;
     // 출처는 왼쪽 아래 작은 ⓘ 버튼으로 접어 둔다(내 위치 버튼과 겹치지 않게). 문구는 지도 스타일이 주는 그대로.
     m.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
-    m.once("load", () => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } });
+    m.once("load", () => setTimeout(() => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } }, 5000)); // 출처를 5초 보인 뒤 접음(법무 12/27)
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
     m.on("moveend", (e) => {
       if (query) return;
@@ -122,6 +137,7 @@
       clearTimeout(waitTimer); clearTimeout(noteTimer);
       drawMapNote(false);
       applyMapLang();
+      softMap(m);
       setupLayers();
       drawWalkRings();
       refresh();
@@ -193,12 +209,17 @@
     document.getElementById("tagline").textContent = t("tagline");
     document.getElementById("q").placeholder = t("search_short");
     document.getElementById("q").setAttribute("aria-label", t("search_ph"));
-    document.getElementById("locate").textContent = "◎ " + t("near_me");
+    document.getElementById("locate").textContent = t("near_me");
     document.getElementById("helpBtn").textContent = "💬 " + t("help_btn");
+    // 긴 말(러시아어 등)은 단추를 그림만 남기고, 읽어 주는 이름은 그대로 둔다
+    const hb = document.getElementById("helpBtn");
+    hb.setAttribute("aria-label", t("help_btn"));
+    if (hb.scrollWidth > hb.clientWidth) hb.textContent = "💬";
     document.getElementById("sosBtn").textContent = "🚨 SOS";
     if (typeof drawWalkRings === "function" && me) drawWalkRings();
     document.getElementById("gnoteText").textContent = t("gmap_note");
     document.getElementById("gnoteOk").textContent = t("ok");
+    document.getElementById("gnote").classList.remove("open");
     document.getElementById("gnote").hidden = store.get("knm-gnote") === "1";
     document.getElementById("source").textContent = t("source");
     if (meta) document.getElementById("updated").textContent = " · " + t("updated") + " " + meta.updated;
@@ -212,12 +233,122 @@
     const cats = availableCats();
     if (meta && !cats.find((c) => c.id === cat)) cat = cats[0].id; // 기본: 첫 번째(화장실)
     if (!cat) cat = CATS[0].id;
-    document.getElementById("cats").innerHTML = cats.map((c) => {
-      const on = c.id === cat;
-      return `<button class="chip" type="button" role="tab" data-cat="${c.id}" aria-selected="${on}" style="${on ? "background:" + c.hex + ";border-color:" + c.hex : ""}">
-        <span aria-hidden="true">${c.icon}</span>${esc(t("cat_" + c.id))}</button>`;
-    }).join("");
+    drawMenu();
   }
+
+  // ---------- 아이콘(12/27 새 디자인) ----------
+  const svg = (body) => `<svg class="ic" viewBox="0 0 48 48" aria-hidden="true">${body}</svg>`;
+  const person = (x, skirt) => `<circle cx="${x}" cy="8" r="5"/>` + (skirt
+    ? `<path d="M${x - 4} 15h8l5 16h-5v13h-3.5V31h-1v13H${x - 4}V31h-4z"/>`
+    : `<path d="M${x - 7} 15h14v16h-3v13h-3.5V31h-1v13H${x - 4}V31h-3z"/>`);
+  const ICO = {
+    toilet: svg(`<g fill="#2f7df0">${person(14)}${person(34, true)}</g>`),
+    pharmacy: svg('<path fill="#1faa53" d="M18 5h12v13h13v12H30v13H18V30H5V18h13z"/>'),
+    medical: svg('<path fill="#dfe6f7" d="M5 44V20h10v-6h18v6h10v24z"/><path fill="#b9c6ea" d="M5 24h10v20H5zM33 24h10v20H33z"/><path fill="#5b8def" d="M19 32h10v12H19z"/><circle cx="24" cy="13" r="10" fill="#fff"/><path fill="#e5383b" d="M21 6h6v4h4v6h-4v4h-6v-4h-4v-6h4z"/>'),
+    wifi: svg('<g fill="none" stroke="#2f7df0" stroke-width="5.5" stroke-linecap="round"><path d="M5 19a27 27 0 0 1 38 0"/><path d="M12 27a17 17 0 0 1 24 0"/><path d="M19 34a7 7 0 0 1 10 0"/></g><circle cx="24" cy="41" r="4" fill="#2f7df0"/>'),
+    more: svg('<g fill="#4a39b8"><circle cx="9" cy="24" r="5"/><circle cx="24" cy="24" r="5"/><circle cx="39" cy="24" r="5"/></g>'),
+    atm: svg('<rect x="4" y="10" width="40" height="28" rx="5" fill="#6c5ce7"/><path fill="#fff" d="M4 17h40v6H4z"/><rect x="9" y="28" width="12" height="5" rx="1.5" fill="#ffd166"/>'),
+    stay: svg('<path fill="#8e4ec6" d="M5 10h5v17h33a1 1 0 0 1 1 1v14h-5v-6H10v6H5z"/><circle cx="18" cy="20" r="5" fill="#8e4ec6"/><path fill="#b78be0" d="M26 16h11a7 7 0 0 1 7 7v2H26z"/>'),
+    see: svg('<path fill="#7048e8" d="M4 13h40v8a4 4 0 0 0 0 8v8H4v-8a4 4 0 0 0 0-8z"/><path fill="#fff" d="m24 17 2.4 5 5.4.7-4 3.7 1 5.4-4.8-2.7-4.8 2.7 1-5.4-4-3.7 5.4-.7z"/>'),
+    events: svg('<path fill="#d6409f" d="m6 43 10-28 18 18z"/><g fill="#ffb703"><circle cx="30" cy="10" r="3.5"/><circle cx="41" cy="22" r="3"/><circle cx="39" cy="8" r="2.5"/></g><path fill="none" stroke="#2f7df0" stroke-width="3" stroke-linecap="round" d="M24 19c2-6 8-3 9-9M30 27c5-4 8 1 13-3"/>'),
+    museum: svg('<path fill="#7048e8" d="M24 5 44 16v4H4v-4zM8 23h6v15H8zm13 0h6v15h-6zm13 0h6v15h-6zM4 40h40v5H4z"/>'),
+    safety: svg('<path fill="#2b5fc7" d="M24 4 42 10v13c0 11-8 18-18 21C14 41 6 34 6 23V10z"/><path fill="#fff" d="m24 14 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>'),
+    police: svg('<path fill="#2b5fc7" d="M24 4 42 10v13c0 11-8 18-18 21C14 41 6 34 6 23V10z"/><path fill="#fff" d="m24 14 3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>'),
+    embassy: svg('<path fill="#54627a" d="M9 4h4v40H9z"/><path fill="#e5484d" d="M13 7h27l-6 9 6 9H13z"/>'),
+    park: svg('<path fill="#1f9d55" d="M24 4 38 23h-6l10 13H6l10-13h-6z"/><path fill="#8a5a2b" d="M21 36h6v9h-6z"/>'),
+    food: svg('<g fill="#f08c00"><path d="M11 4h3v13h3V4h3v13h3V4h3v14c0 4-2 6-5 7v19h-5V25c-3-1-5-3-5-7z"/><path d="M38 4v40h-5V30h-4V14c0-6 4-10 9-10z"/></g>'),
+  };
+  const catIcon = (id) => ICO[id] || catById(id).icon;
+  const PIN_SVG = '<svg class="at" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2a8 8 0 0 0-8 8c0 6 8 12 8 12s8-6 8-12a8 8 0 0 0-8-8zm0 11a3 3 0 1 1 0-6 3 3 0 0 1 0 6z"/></svg>';
+
+  const groupIcon = (g) => ICO[g.id] || g.icon || catById(g.m[0]).icon;
+  const members = (g) => g.m.filter((id) => availableCats().some((c) => c.id === id));
+  const groupOf = (id) => GROUPS.find((g) => g.m.includes(id));
+  // 묶음 단추는 안에 하나만 있으면 그 이름을 그대로 쓴다
+  const groupName = (g) => { const m = members(g); return t("cat_" + (m.length === 1 ? m[0] : g.m.length === 1 ? g.m[0] : g.id)); };
+  // 사용자가 바꾼 순서(이 휴대폰에만 저장). 새로 생긴 단추는 뒤에 붙는다
+  function groupList() {
+    let saved = [];
+    try { saved = JSON.parse(store.get("knm-order") || "[]"); } catch (e) { /* 무시 */ }
+    const rank = (g) => { const i = saved.indexOf(g.id); return i < 0 ? 100 + GROUPS.indexOf(g) : i; };
+    return GROUPS.filter((g) => members(g).length).sort((a, b) => rank(a) - rank(b));
+  }
+  function chip(g, on, label, icon, hex, attr) {
+    return `<button class="chip" type="button" ${attr} aria-selected="${on}" style="--c:${hex}">
+        <span aria-hidden="true">${icon}</span><b>${esc(label)}</b></button>`;
+  }
+  // 긴 말은 글씨를 줄여 한 줄에, 그래도 안 되면 두 줄
+  function fitTiles() {
+    for (const b of document.querySelectorAll("#cats .chip b")) {
+      b.classList.remove("wrap"); b.style.fontSize = "";
+      const room = b.parentNode.clientWidth - 4;
+      for (let f = 11; f >= 8 && b.scrollWidth > room; f -= 0.5) b.style.fontSize = f + "px";
+      if (b.scrollWidth > room) b.classList.add("wrap");
+    }
+  }
+  window.addEventListener("resize", fitTiles);
+  function drawMenu() {
+    const list = groupList(), cur = groupOf(cat), hex = catById(cat).hex;
+    // 지금 보는 분류가 첫 줄에 없으면 마지막 자리에 그것을 보여 준다
+    const first = list.slice(0, FIRST);
+    if (cur && !first.includes(cur)) first[FIRST - 1] = cur;
+    const short = (g) => (g.id === "wifi" ? t("chip_wifi") : groupName(g)); // 첫 줄은 좁아서 짧게
+    const one = (g) => chip(g, g === cur, short(g), groupIcon(g), hex, `role="tab" data-group="${g.id}"${members(g).length === 1 ? ` data-cat="${members(g)[0]}"` : ""}`);
+    const more = chip(null, false, t("more"), ICO.more, hex, 'id="moreBtn" aria-haspopup="dialog"');
+    document.getElementById("cats").innerHTML = first.map(one).join("") + more;
+    fitTiles();
+    const sub = document.getElementById("subcats"), m = cur ? members(cur) : [];
+    sub.hidden = m.length < 2;
+    sub.innerHTML = m.length < 2 ? "" : m.map((id) => chip(null, id === cat, t("cat_" + id), catIcon(id), catById(id).hex, `data-cat="${id}"`)).join("");
+  }
+  function setCat(id) {
+    if (!id || id === cat) return false;
+    cat = id;
+    tap("cat:" + cat);
+    store.set("knm-cat", cat);
+    const g = groupOf(cat);
+    if (g.m.length > 1) store.set("knm-in-" + g.id, cat); // 묶음 안에서 마지막에 고른 것
+    drawMenu();
+    document.getElementById("sheet").scrollTop = 0;
+    refresh();
+    return true;
+  }
+  function pickGroup(id) {
+    const g = GROUPS.find((x) => x.id === id), m = members(g);
+    if (m.includes(cat)) return;
+    const last = store.get("knm-in-" + g.id);
+    setCat(m.includes(last) ? last : m[0]);
+  }
+  // 전체 메뉴 창: 고르기 ↔ 순서 바꾸기
+  let menuEdit = false;
+  function drawMenuSheet() {
+    const list = groupList(), cur = groupOf(cat);
+    const head = `<div class="menu-head"><h2>${esc(t(menuEdit ? "menu_order" : "menu_all"))}</h2><button type="button" class="menu-link" id="menuMode">${esc(t(menuEdit ? "menu_done" : "menu_order"))}</button></div>`;
+    const body = menuEdit
+      ? `<p class="menu-note">${esc(t("menu_note").replace("{n}", FIRST))}</p>` + list.map((g, i) => `<div class="menu-row${i === FIRST - 1 ? " cut" : ""}"><span aria-hidden="true">${groupIcon(g)}</span><span class="name">${esc(groupName(g))}</span>
+          <button type="button" data-move="${g.id}" data-d="-1" aria-label="${esc(groupName(g))} ▲"${i ? "" : " disabled"}>▲</button><button type="button" data-move="${g.id}" data-d="1" aria-label="${esc(groupName(g))} ▼"${i < list.length - 1 ? "" : " disabled"}>▼</button></div>`).join("") +
+        `<button type="button" class="menu-link" id="menuReset">${esc(t("menu_reset"))}</button>`
+      : `<div class="menu-grid">${list.map((g) => `<button type="button" data-pick="${g.id}"${g === cur ? ' class="on"' : ""}><span aria-hidden="true">${groupIcon(g)}</span>${esc(groupName(g))}</button>`).join("")}</div>`;
+    document.getElementById("menuList").innerHTML = head + body + `<button type="button" class="btn" id="menuClose">${esc(t("close"))}</button>`;
+  }
+  const closeMenu = () => { document.getElementById("menu").hidden = true; menuEdit = false; };
+  document.getElementById("menu").addEventListener("click", (e) => {
+    if (e.target.id === "menu" || e.target.closest("#menuClose")) { closeMenu(); return; }
+    if (e.target.closest("#menuMode")) { menuEdit = !menuEdit; drawMenuSheet(); return; }
+    if (e.target.closest("#menuReset")) { store.set("knm-order", "[]"); drawMenuSheet(); drawMenu(); return; }
+    const mv = e.target.closest("[data-move]");
+    if (mv) {
+      const ids = groupList().map((g) => g.id), i = ids.indexOf(mv.dataset.move), j = i + Number(mv.dataset.d);
+      if (j < 0 || j >= ids.length) return;
+      [ids[i], ids[j]] = [ids[j], ids[i]];
+      store.set("knm-order", JSON.stringify(ids));
+      drawMenuSheet();
+      drawMenu();
+      return;
+    }
+    const pick = e.target.closest("[data-pick]");
+    if (pick) { closeMenu(); pickGroup(pick.dataset.pick); }
+  });
 
   // 버튼별 누른 횟수만 센다(12/20 사장님 승인). 날짜·버튼 이름·횟수만 저장, 사람·기기·위치는 보내지 않음
   function tap(k) {
@@ -233,14 +364,13 @@
 
   document.getElementById("cats").addEventListener("click", (e) => {
     const b = e.target.closest(".chip");
-    if (!b || b.dataset.cat === cat) return;
-    cat = b.dataset.cat;
-    tap("cat:" + cat);
-    store.set("knm-cat", cat);
-    renderCats();
-    document.getElementById("sheet").scrollTop = 0;
-    b.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
-    refresh();
+    if (!b) return;
+    if (b.id === "moreBtn") { menuEdit = false; drawMenuSheet(); document.getElementById("menu").hidden = false; return; }
+    pickGroup(b.dataset.group);
+  });
+  document.getElementById("subcats").addEventListener("click", (e) => {
+    const b = e.target.closest(".chip");
+    if (b) setCat(b.dataset.cat);
   });
 
   document.getElementById("lang").addEventListener("change", (e) => {
@@ -309,9 +439,21 @@
     const id = layer + "/" + key;
     if (!tileCache[id]) {
       tileCache[id] = fetch("data/" + id + ".json").then((r) => (r.ok ? r.json() : [])).catch(() => [])
+        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : rows))
         .then((rows) => (tileCache[id] = rows));
     }
     return Promise.resolve(tileCache[id]);
+  }
+  // 박물관의 관광공사 공식 영문 이름(있는 곳만). 목록·지도 핀·검색에 함께 쓴다
+  let museumNames = null;
+  function addMuseumNames(rows) {
+    if (!museumNames) museumNames = fetch("data/museum_text/names.json").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .catch(() => { museumNames = null; return {}; });
+    return museumNames.then((v) => rows.map((r) => {
+      const off = v[r[2] + "|" + +r[0] + "|" + +r[1]];
+      if (off) r[6] = Object.assign({}, r[6], { nm: Object.assign({}, r[6] && r[6].nm, { off }) });
+      return r;
+    }));
   }
   function loadEvents() {
     if (!events) {
@@ -347,6 +489,32 @@
   let shown = [];        // 지금 화면에 있는 장소 (목록과 같은 순서)
   let listN = PAGE;
   function setSrc(id, data) { const s = map.getSource(id); if (s) s.setData(data); }
+  // 12/27 새 디자인: 지도 자료는 그대로, 색만 옅게. 입체 건물·가게 표시·도로 번호는 뺀다
+  function softMap(m) {
+    const layers = ((m.getStyle && m.getStyle()) || {}).layers || [];
+    for (const l of layers) {
+      const id = l.id, src = l["source-layer"] || "";
+      const set = (k, v) => { try { m.setPaintProperty(id, k, v); } catch (e) { /* 모양 파일이 바뀌면 원래 색 */ } };
+      const hide = () => { try { m.setLayoutProperty(id, "visibility", "none"); } catch (e) { /* 무시 */ } };
+      if (l.type === "fill-extrusion" || src === "building" || id === "natural_earth" || /shield|one_way|^poi_r|airport|road_area_pattern|highway-name-(path|minor)|hatching|^boundary_3/.test(id)) hide();
+      else if (id === "poi_transit") { try { m.setFilter(id, ["all", m.getFilter(id) || ["all"], ["!=", ["get", "class"], "bus"]]); } catch (e) { hide(); } set("text-color", "#6f7fd0"); }
+      else if (l.type === "background") set("background-color", "#eef0f2");
+      else if (l.type === "fill" && src === "water") set("fill-color", "#b9dcf8");
+      else if (l.type === "fill" && (src === "park" || /wood|grass|cemetery|pitch|track/.test(id))) { set("fill-color", "#d6eed3"); set("fill-opacity", 0.9); }
+      else if (l.type === "fill" && (src === "landuse" || src === "landcover")) set("fill-color", "#eceef1");
+      else if (l.type === "line" && src === "waterway") set("line-color", "#b9dcf8");
+      else if (l.type === "line" && src === "park") hide();
+      else if (l.type === "line" && src === "transportation") {
+        if (/rail/.test(id)) set("line-color", "#d5d8e0");
+        else if (/path/.test(id)) set("line-color", "#f8f9fb");
+        else set("line-color", /casing/.test(id) ? "#dfe2e8" : "#ffffff");
+      } else if (l.type === "symbol" && src === "place") {
+        // 큰 도시·동네 이름은 넓게 볼 때만
+        try { m.setLayerZoomRange(id, l.minzoom || 0, 11); } catch (e) { /* 무시 */ }
+        set("text-color", "#6f7fd0"); set("text-halo-color", "#fff");
+      } else if (l.type === "symbol") { set("text-color", "#7282cf"); set("text-halo-color", "#fff"); set("icon-opacity", 0.55); }
+    }
+  }
   function setupLayers() {
     if (map.getSource("places")) return;
     map.addSource("places", { type: "geojson", data: EMPTY, cluster: true, clusterRadius: 44, clusterMaxZoom: 17 });
@@ -355,7 +523,7 @@
     for (const [src, countExpr] of [["places", ["get", "point_count"]], ["grid", ["get", "count"]]]) {
       const filt = src === "places" ? ["has", "point_count"] : ["all"];
       map.addLayer({ id: src + "-group", type: "circle", source: src, filter: filt, paint: {
-        "circle-color": "#8e4ec6", "circle-opacity": 0.9, "circle-stroke-color": "#fff", "circle-stroke-width": 2.5,
+        "circle-color": "#f2555a", "circle-opacity": 0.9, "circle-stroke-color": "#fff", "circle-stroke-width": 2.5,
         "circle-radius": ["step", countExpr, 15, 10, 18, 50, 22, 200, 27, 1000, 32] } });
       map.addLayer({ id: src + "-count", type: "symbol", source: src, filter: filt, layout: {
         "text-field": src === "places" ? ["get", "point_count_abbreviated"] : ["to-string", ["get", "label"]],
@@ -397,6 +565,7 @@
     }
   }
   function paintColor(hex) {
+    hex = "#f2555a"; // 12/27 새 디자인: 묶음 핀은 분류와 상관없이 코랄
     for (const id of ["places-group", "grid-group"]) if (map.getLayer(id)) map.setPaintProperty(id, "circle-color", hex);
   }
   // ---------- 핀 그림(12/25 사장님): 직접 그린 모양. 종류마다 한 번만 그려 두고 같은 그림을 쓴다 ----------
@@ -421,7 +590,7 @@
     g.scale(k, k);
     pinPath(g);
     g.lineWidth = 4; g.lineJoin = "round"; g.strokeStyle = "#fff"; g.stroke();
-    g.fillStyle = big ? "#16181d" : p.shut ? CLOSED_HEX : p.cat.hex; g.fill();
+    g.fillStyle = big ? "#16181d" : p.shut ? CLOSED_HEX : "#f2555a"; g.fill();
     if (PIN_DOT) { g.beginPath(); g.arc(16, 16, PIN_DOT, 0, Math.PI * 2); g.fillStyle = big ? "#ffd43b" : "#fff"; g.fill(); }
     if (p.shut && !big) g.globalAlpha = 0.6;
     g.font = "13px 'Apple Color Emoji','Segoe UI Emoji','Noto Color Emoji',sans-serif"; g.textAlign = "center"; g.textBaseline = "alphabetic"; g.fillStyle = "#111";
@@ -599,7 +768,7 @@
   }
 
   // ---------- 지금 문 열었나? (계산은 hours.js. 한국 시간 기준, 모르면 null) ----------
-  const HOURS_CATS = ["toilet", "pharmacy", "medical"]; // 여는 시간 자료가 있는 분류
+  const HOURS_CATS = ["toilet", "pharmacy", "medical", "museum"]; // 여는 시간 자료가 있는 분류
   const SOON = 60; // 닫히기 몇 분 전부터 알려 줄지
   const openState = (x) => window.KNMHours.state(x);
   let openOnly = false;      // '지금 문 연 곳만' 단추(앱을 새로 열면 꺼진 상태로 시작)
@@ -666,6 +835,7 @@
       case "police": return t("t_pol_" + (x.t || "police"));
       case "atm": return t("t_atm_" + (x.t || "atm"));
       case "embassy": return t("t_embassy") + (x.c ? " · " + countryName(x.c) : "");
+      case "museum": return t(x.art ? "t_gallery" : "t_museum");
       case "events": return t(x.k === "festival" ? "t_festival" : "t_event");
       case "food": return x.f ? foodType(x.f) : t("t_food");
       default: return t("t_" + p.cat.id);
@@ -683,10 +853,36 @@
     if (lang === "ko" || p.cat.id === "events") return p.n;
     const nm = p.x && p.x.nm;
     if (nm) {
-      const z = lang === "zh-CN" ? nm["zh-Hans"] || nm.zh : lang === "zh-TW" ? nm["zh-Hant"] || nm.zh : nm[lang];
-      if (z || nm.en) return z || nm.en;
+      const z = lang === "zh-CN" ? nm["zh-Hans"] || nm.zh : lang === "zh-TW" ? nm["zh-Hant"] || nm.zh : lang === "en" ? nm.off || nm.en : nm[lang];
+      if (z || nm.off || nm.en) return z || nm.off || nm.en;
     }
     return p.r ? p.r : p.n;
+  }
+  // 박물관 쉬는 날: 자주 나오는 말만 바꾼다. 모르는 말이 하나라도 있으면 원문 그대로,
+  // 괄호 속 예외 설명이 있으면 바꾼 글 아래에 원문도 보여 준다
+  const CL_DAYS = "일월화수목금토";
+  function closedDays(ko) {
+    if (lang === "ko") return esc(ko);
+    let note = false;
+    const body = ko.replace(/\(당일\)/g, "당일").replace(/명절\s*\([^)]*\)/g, "명절").replace(/\([^()]*\)/g, () => { note = true; return ""; });
+    const out = [], day = (o) => new Date(2023, 0, o).toLocaleDateString(lang, { weekday: "long" }); // 2023-01-01은 일요일
+    for (const raw of body.split(/[+,·/\n]|\s및\s/)) {
+      const w = raw.replace(/\s+/g, "").replace(/휴관일?$/, "");
+      if (!w) continue;
+      let m;
+      if ((m = w.match(/^(?:매주)?([일월화수목금토])(?:요일)?$/))) out.push(day(1 + CL_DAYS.indexOf(m[1])));
+      else if (/^(1월1일|1\.1\.?|신정)(당일)?$/.test(w)) out.push(new Date(2023, 0, 1).toLocaleDateString(lang, { month: "long", day: "numeric" }));
+      else if ((m = w.match(/^(설날?추석|설날?|추석|명절)(당일|날|연휴)?$/))) {
+        const long = m[2] === "연휴" ? "_h" : "";
+        if (m[1] !== "추석") out.push(t("cl_seollal" + long));
+        if (!/^설날?$/.test(m[1])) out.push(t("cl_chuseok" + long));
+      } else if (/^(법정|관공서|국정)?공휴일$/.test(w)) out.push(t("cl_ph"));
+      else if (/^(매주)?주말$/.test(w)) out.push(t("cl_weekend"));
+      else if (w === "연중무휴") out.push(t("cl_none"));
+      else return esc(ko);
+    }
+    if (!out.length) return esc(ko);
+    return esc([...new Set(out)].join(" · ")) + (note ? `<small class="cl-orig">${esc(ko)}</small>` : "");
   }
   function fmtDate(iso) {
     try {
@@ -716,6 +912,8 @@
       document.getElementById("stayToggle").onclick = () => { stayHome = !stayHome; refresh(); };
     } else box.hidden = true;
     drawOpenBtn();
+    // 약국·병원은 문 연 곳 가운데 가장 가까운 곳 먼저(기획 12/27). 없으면 그냥 가장 가까운 곳
+    if (!subset) drawNear(((cat === "pharmacy" || cat === "medical") && shown.find((p) => p.st && p.st.o === true)) || items[0]);
     ul.innerHTML = "";
     if (!items.length) {
       ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : openOnly && hasHours() ? "open_none" : "no_results"))}</li>`;
@@ -742,13 +940,15 @@
         sub = w.range + " · " + (p.x.pl || p.a);
         if (w.on) badge = `<span class="now">${esc(t("now_on"))}</span>`;
       }
-      if (hasHours() && p.st.o === null) sub = t("hours_unknown") + " · " + sub; // 모르는 곳은 닫힌 것처럼 보이지 않게 글자로만
+      // 박물관은 요일별 자료가 없어도 운영 시간은 있다. 시간을 보여 주고 쉬는 날은 상세에서 보게 한다
+      if (cat === "museum" && p.st.o === null && p.x.hw) sub = p.x.hw + " · " + t("see_details") + " · " + sub;
+      else if (hasHours() && p.st.o === null) sub = t("hours_unknown") + " · " + sub; // 모르는 곳은 닫힌 것처럼 보이지 않게 글자로만
       const li = document.createElement("li");
       li.dataset.i = p.i;
       if (p.shut) li.classList.add("shut");
       badge = `<span class="st">${stateTag(p)}</span>` + badge;
-      li.innerHTML = `<span class="num" style="background:${p.shut ? CLOSED_HEX : c.hex}">${c.icon}</span>
-        <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
+      li.innerHTML = `<span class="num">${catIcon(cat)}</span>
+        <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${PIN_SVG}${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
         <span class="li-dist">${fmtDist(p.d)}</span>`;
       li.addEventListener("click", () => { select(p); openDetail(p); });
       ul.appendChild(li);
@@ -761,6 +961,16 @@
       ul.appendChild(more);
     } else if (!subset) unknownBtn(ul);
   }
+  // 가장 가까운 곳 한 장. 없을 때도 자리는 지킨다(지도 크기가 바뀌면 '화면 안의 곳'이 달라짐)
+  let nearP = null;
+  function drawNear(p) {
+    const b = document.getElementById("nearCard");
+    nearP = p || null;
+    b.classList.toggle("none", !p);
+    b.innerHTML = p ? `<span class="near-ic">${catIcon(cat)}</span>
+      <span class="near-main"><span class="near-name">${stateTag(p)}${esc(title(p))}</span><span class="near-dist">${PIN_SVG}${fmtDist(p.d)}</span></span><span class="chev" aria-hidden="true"></span>` : "";
+  }
+  document.getElementById("nearCard").addEventListener("click", () => { if (nearP) { select(nearP); openDetail(nearP); } });
   function unknownBtn(ul) {
     if (!unknownRows.length) return;
     const li = document.createElement("li");
@@ -928,6 +1138,7 @@
   }
 
   function openDetail(p) {
+    try { if (window.gg) window.gg.use(); } catch (e) { /* 무시 */ } // 장소를 열어 본 횟수만(어느 장소인지는 보내지 않음)
     const x = p.x || {};
     const tel = OSM_CATS.includes(p.cat.id) ? cleanTel(p.p) || (p.cat.id === "embassy" && p.p && EMB_TEL[x.c]) || "" : p.p;
     let extra = "";
@@ -954,6 +1165,12 @@
       if (!p.p) extra += `<div class="row" style="color:var(--sub)">${esc(t("no_phone"))}</div>`;
     } else if (p.cat.id === "food" && x.m) {
       extra += row(t("menu"), esc(x.m));
+    } else if (p.cat.id === "museum") {
+      if (x.hw) extra += row(t("open_hours"), esc(x.hw) + tag);
+      if (x.he) extra += row(t("hol_hours"), esc(x.he));
+      if (x.cl) extra += row(t("closed_days"), closedDays(x.cl));
+      if (x.fee) extra += row(t("fee"), x.fee === "0" ? esc(t("free")) : esc(x.fee) + "₩");
+      if (x.rd) extra += row(t("record_date"), esc(x.rd));
     } else if (p.cat.id === "events") {
       const w = eventWhen(x);
       extra += row(t("dates"), esc(w.range) + (w.on ? ` <span class="now">${esc(t("now_on"))}</span>` : ""));
@@ -964,8 +1181,8 @@
     }
     if (p.cat.id === "atm") extra += `<div class="atm-note" style="margin:8px 0">💳 ${esc(t("atm_foreign"))}</div>`;
     if (hs && (x.w || x.o)) extra += `<div class="row hours-note">${esc(t("hours_note"))}${p.p && p.cat.id !== "toilet" ? " " + esc(t("call_first")) : ""}</div>`;
-    else if (hs) extra += `<div class="row hours-note">${esc(t("hours_unknown"))}</div>`;
-    const needTr = lang !== "ko" && (p.cat.id === "events" || p.cat.id === "food");
+    else if (hs && !(p.cat.id === "museum" && x.hw)) extra += `<div class="row hours-note">${esc(t("hours_unknown"))}</div>`;
+    const needTr = lang !== "ko" && (p.cat.id === "events" || p.cat.id === "food" || p.cat.id === "museum");
     const trText = [p.n, x.ds || x.m || "", x.fee || ""].filter(Boolean).join("\n");
     const showCall = tel && p.cat.id !== "wifi" && p.cat.id !== "toilet";
     // 네이버는 작은 업소 이름은 못 찾는 경우가 많아, 도로명 주소(층·호수·괄호 뺀 것)로 검색
@@ -982,9 +1199,11 @@
       <span class="badge" style="background:${p.cat.hex}">${esc(typeLabel(p))}</span>
       <h2>${esc(title(p))}</h2>
       ${title(p) !== p.n && !noBankAtm(p) ? `<div class="ko">${esc(p.n)}</div>` : ""}
+      ${p.cat.id === "museum" ? `<button type="button" class="mu-jump" id="muJump" hidden></button>` : ""}
       <div class="row">${esc(p.a)}</div>
       ${extra}
       ${p.cat.id === "toilet" ? `<div id="toiletBox" class="toilet-box" hidden></div>` : ""}
+      ${p.cat.id === "museum" ? `<div id="museumBox" class="museum-box" hidden></div>` : ""}
       <div class="btns">
         ${showCall ? `<a class="btn primary wide" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}</a>` : ""}
         <a class="btn two" href="${naver}" target="_blank" rel="noopener"><span>🔎 Naver Map</span><small>${esc(t("find_addr"))}</small></a>
@@ -1008,6 +1227,7 @@
     document.getElementById("detail").hidden = false;
     showPicked(p);
     if (p.cat.id === "toilet") drawToilet(p);
+    if (p.cat.id === "museum") drawMuseum(p);
     document.getElementById("btnClose").onclick = document.getElementById("btnX").onclick = closeDetail;
     document.getElementById("btnDriver").onclick = () => openDriver(p);
     document.getElementById("btnSave").onclick = (ev) => { toggleSaved(p); ev.currentTarget.textContent = isSaved(p) ? "★ " + t("saved") : "☆ " + t("save"); };
@@ -1106,14 +1326,14 @@
       document.getElementById("q").value = "";
       document.getElementById("qClear").hidden = true;
       query = "";
-      const chip = document.querySelector(`.chip[data-cat="${b.dataset.cat}"]`);
-      if (chip && b.dataset.cat !== cat) chip.click(); else refresh();
+      if (!setCat(b.dataset.cat)) refresh();
     }));
     document.getElementById("phrases").hidden = false;
     document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
   }
   document.getElementById("sosBtn").addEventListener("click", openSos);
   document.getElementById("savedBtn").addEventListener("click", openSaved);
+  document.getElementById("gnoteText").addEventListener("click", () => document.getElementById("gnote").classList.toggle("open"));
   document.getElementById("gnoteOk").addEventListener("click", () => {
     store.set("knm-gnote", "1");
     document.getElementById("gnote").hidden = true;
@@ -1138,6 +1358,40 @@
   }
   // ---------- 누른 곳을 안내 창에 가리지 않는 지도 부분의 가운데로(12/25 사장님) ----------
   let cardWatch = null;
+  // ---------- 박물관 설명·오디오 해설(한국관광공사, 서버가 미리 받아 둔 파일) ----------
+  // 영·일·중(간체)만 있음. 다른 말은 영어를 보여 준다. 설명 화면을 열 때만 불러온다
+  const museumText = {};
+  function loadMuseum(l) {
+    if (!museumText[l]) museumText[l] = fetch("data/museum_text/" + l + ".json").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .then((v) => new Map(Object.entries(v).map(([k, e]) => { const [n, a, o] = k.split("|"); return [n + "|" + +a + "|" + +o, e]; })))
+      .catch(() => { delete museumText[l]; return new Map(); });
+    return museumText[l];
+  }
+  async function drawMuseum(p) {
+    if (lang === "ko") return;
+    const at = lang, own = at === "ja" ? "ja" : at.startsWith("zh") ? "zh-CN" : "en", key = p.n + "|" + +p.lat + "|" + +p.lon;
+    const [mine, en] = await Promise.all([loadMuseum(own), loadMuseum("en")]);
+    const box = document.getElementById("museumBox");
+    if (!box || picked !== p || lang !== at) return; // 그 사이 다른 곳을 열었음
+    const a = mine.get(key) || {}, b = en.get(key) || {};
+    const desc = a.d || b.d || "", stories = a.g || b.g || [];
+    if (!desc && !stories.length) return;
+    // 음성 파일이 하나도 없는 곳(국립중앙박물관 등)은 '오디오'라고 하지 않는다
+    const guide = stories.some((x) => x.a) ? "🎧 " + t("audio_guide") : "📖 " + t("exhibit_guide");
+    const tag = (l) => (l === at ? "" : ` <small>(${esc((LANGS.find((x) => x[0] === l) || [l, l])[1])})</small>`);
+    const story = (s) => `<details><summary>${esc(s.t || "")}</summary><p>${esc(s.s)}</p>${s.a && /^https:/.test(s.a) ? `<audio controls preload="none" src="${esc(s.a)}"></audio>` : ""}</details>`;
+    box.innerHTML = (desc ? `<h3>${esc(t("about_museum"))}${tag(a.d ? own : "en")}</h3><p class="mu-desc">${esc(desc)}</p><button type="button" class="mu-more">${esc(t("read_more"))}</button>` : "")
+      + (stories.length ? `<h3 class="mu-audio">${esc(guide)}${tag(a.g ? own : "en")}</h3><p class="mu-note">${esc(t("exhibit_note"))}</p>${stories.slice(0, 5).map(story).join("")}${stories.length > 5 ? `<div class="mu-rest" hidden>${stories.slice(5).map(story).join("")}</div><button type="button" class="mu-all">${esc(t("show_more"))} (${stories.length - 5})</button>` : ""}` : "")
+      + `<p class="mu-note">${esc(t("kto_src"))} (2026-12-27)</p>`;
+    box.hidden = false;
+    const jump = document.getElementById("muJump");
+    if (jump && stories.length) { jump.textContent = guide + " ↓"; jump.hidden = false; jump.onclick = () => box.querySelector(".mu-audio").scrollIntoView({ block: "start", behavior: "smooth" }); }
+    const d = box.querySelector(".mu-desc"), m = box.querySelector(".mu-more");
+    if (d) { if (d.scrollHeight <= d.clientHeight + 2) m.remove(); else m.onclick = () => { d.classList.add("open"); m.remove(); }; }
+    const all = box.querySelector(".mu-all");
+    if (all) all.onclick = () => { box.querySelector(".mu-rest").hidden = false; all.remove(); };
+    box.addEventListener("play", (e) => box.querySelectorAll("audio").forEach((x) => { if (x !== e.target) x.pause(); }), true); // 한 번에 하나만
+  }
   function fitCard() {
     const top = document.getElementById("map").getBoundingClientRect().top, side = innerHeight < 500 && innerWidth >= 600; // 옆으로 눕힌 휴대폰은 창이 오른쪽에 뜸
     const wide = innerWidth >= 1080; // PC: 목록 옆(지도 오른쪽 아래)에 떠서 왼쪽 지도가 보임
@@ -1380,7 +1634,7 @@
     // 뒤로가기: 검색 중이면 검색만 닫음(종료 확인 창보다 먼저)
     // 뒤로가기 공통 v4.1: 위에 뜬 창(택시 카드·부탁 카드·장소 상세)을 위에서부터 하나만 닫는다
     window.ggCloseTop = () => {
-      for (const id of ["driver", "phrases", "detail"]) {
+      for (const id of ["driver", "phrases", "detail", "menu"]) {
         const el = document.getElementById(id);
         if (el && !el.hidden) { if (id === "detail") closeDetail(); else el.hidden = true; return true; }
       }
@@ -1401,7 +1655,7 @@
       // 12/23: 기록 수를 '열려 있는 것의 수'에 맞춘다. 창이 잇달아 닫히고 열릴 때 history.back()이 뒤늦게 실행돼
       // 새 창의 기록이 지워지고, 다음 뒤로가기에서 앱 밖으로 나가던 오류를 막는다(저장한 곳 → 상세 → 뒤로)
       const depth = () => (history.state && history.state.knmOv) || 0; // 지금 서 있는 기록의 깊이
-      const want = () => ["driver", "phrases", "detail"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (box.value ? 1 : 0) + (listUp ? 1 : 0);
+      const want = () => ["driver", "phrases", "detail", "menu"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (box.value ? 1 : 0) + (listUp ? 1 : 0);
       let busy = 0, last = 0, tm = 0; // busy: 우리가 부른 이동이 끝나기를 기다리는 중
       const sync = () => {
         if (busy) return;

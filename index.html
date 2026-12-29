@@ -7,7 +7,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Korea Near Me — Free Wi-Fi, toilets, clinics & SOS map for travelers in Korea</title>
 <meta name="description" content="Find free Wi-Fi, public toilets, clinics, pharmacies, hotels and festivals near you in Korea, plus SOS numbers 112, 119 and 1330. 10 languages, free, no sign-up.">
-<meta name="theme-color" content="#0f6fff">
+<meta name="theme-color" content="#cfe3ff">
 <!-- 지도 파일을 못 받거나 늦어도 화면이 멈추지 않게: 모양 파일은 나중에 적용, 프로그램은 async -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.css" media="print" onload="this.media='all'">
 <link rel="canonical" href="https://near.gotganlink.com/">
@@ -24,7 +24,7 @@
 <meta name="theme-color" content="#0f6fff">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<link rel="stylesheet" href="style.css?v=20261244">
+<link rel="stylesheet" href="style.css?v=20261255">
 </head>
 <body>
 <header class="top">
@@ -43,14 +43,18 @@
 </header>
 
 <nav class="cats" id="cats"></nav>
+<div id="subcats" class="cats subcats" hidden></div>
 
 <div id="gnote" class="gnote" hidden><span id="gnoteText"></span><button type="button" id="gnoteOk"></button></div>
 
 <main class="mapwrap">
+  <div class="mapbox">
   <div id="map"></div>
   <button id="locate" class="locate" type="button"></button>
   <div id="mapNote" class="map-note" role="status" hidden></div>
   <div id="hint" class="hint" hidden></div>
+  </div>
+  <button id="nearCard" class="near none" type="button"></button>
 </main>
 
 <section class="sheet" id="sheet">
@@ -62,11 +66,15 @@
   <p id="atmNote" class="atm-note" hidden></p>
   <p id="usdRate" class="usd-rate" hidden></p>
   <ul id="list"></ul>
-  <footer class="foot"><span id="source"></span> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span id="updated"></span> · <a href="privacy.html" target="_blank" rel="noopener">Privacy / 개인정보처리방침</a></footer>
+  <footer class="foot"><span id="source"></span> · <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a><span id="updated"></span> · <a href="privacy.html" target="_blank" rel="noopener">Privacy / 개인정보처리방침</a> · <span>Not a government app / 정부 기관의 앱이 아닙니다</span></footer>
 </section>
 
 <!-- 광고 자리 (7단계에서 연결). 긴급 화면에는 넣지 않음 -->
 <div id="ad-slot" class="ad-slot" hidden></div>
+
+<div id="menu" class="detail" hidden role="dialog" aria-modal="true">
+  <div class="card" id="menuList"></div>
+</div>
 
 <div id="detail" class="detail" hidden role="dialog" aria-modal="true">
   <div class="card" id="detailCard"></div>
@@ -81,11 +89,13 @@
 </div>
 
 <script async src="https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js" onload="window.knmMapLib&&knmMapLib(true)" onerror="window.knmMapErr=1;window.knmMapLib&&knmMapLib(false)"></script>
-<script src="i18n.js?v=20261244"></script>
+<script src="i18n.js?v=20261255"></script>
 <script src="phrases.js?v=20261222"></script>
 <script src="nonum.js?v=20261223"></script>
 <script src="hours.js?v=20261226"></script>
-<script src="app.js?v=20261244"></script>
+<!-- 앱을 연 횟수(하루 합계만, 기기에 저장하지 않음). integrity: 저장하지 않는 판의 count.js가 아니면 브라우저가 실행하지 않는다. gotganlink.com의 count.js를 고치면 ?v= 와 integrity를 함께 바꿀 것 -->
+<script>addEventListener('load',function(){var s=document.createElement('script');s.src='https://gotganlink.com/count.js?v=20261229';s.setAttribute('data-app','near');s.setAttribute('data-nostore','1');s.crossOrigin='anonymous';s.integrity='sha384-GZZJW5/6+ieDBHwcjUUC7v6xkVCGRj60vdbVg72o+XesXVR+VVVjO4nTgJa5J020';document.head.appendChild(s)})</script>
+<script src="app.js?v=20261256"></script>
 <script src="exit-guard.js?v=20261222c"></script>
 <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
