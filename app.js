@@ -704,7 +704,7 @@
   // 목록을 새로 만든 뒤: 고른 곳이 그대로 있으면 표시를 잇고, 지도에서 벗어났으면 지운다(지도와 목록이 늘 같게)
   function syncPick() {
     if (!picked || detailOpen()) return;
-    const key = pickKey(picked), p = shown.find((x) => pickKey(x) === key);
+    const key = pickKey(picked), p = nearby ? null : shown.find((x) => pickKey(x) === key);
     picked = p || null;
     setSrc("picked", pickedData());
   }
@@ -864,7 +864,9 @@
       let more = await rowsNear(layer, [c0.lat, c0.lng]);
       if (my !== seq) return;
       if (cat === "stay" && layer === "stay") more = more.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
-      near = onlyOpen(more.map((r) => place(c, r, o)).sort((a, b) => a.d - b.d));
+      // 지금 보는 자리에서 가까운 순(적히는 거리는 내 위치 기준)
+      const off = (p) => distM([c0.lat, c0.lng], [p.lat, p.lon]);
+      near = onlyOpen(more.map((r) => place(c, r, o)).sort((a, b) => off(a) - off(b)));
       nearby = near.length > 0;
     }
     if (keep === true) {
