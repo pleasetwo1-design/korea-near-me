@@ -427,11 +427,39 @@
     }
     return rows;
   }
+  // ---------- 못 받은 자료(12/29 점검 1) ----------
+  // 인터넷이 끊겨 못 받은 것은 '0곳'으로 기억하지 않는다. 알리고, 연결되면 다시 받는다. 404는 원래 없는 파일
+  let netFail = 0, netSeen = 0, netErr = false, netTimer = 0, netTry = 0;
+  const getJson = (url, opt, none) => fetch(url, opt).then((r) => {
+    if (r.ok) return r.json();
+    if (r.status === 404) return none;
+    throw new Error("HTTP " + r.status);
+  });
+  function checkNet() {
+    netErr = netFail !== netSeen;
+    clearTimeout(netTimer);
+    if (!netErr) { netTry = 0; return; }
+    netTimer = setTimeout(() => { if (!document.hidden) retryNet(); else netTry = 0; }, [3, 6, 12, 30][Math.min(netTry++, 3)] * 1000);
+  }
+  function retryNet() {
+    if (!meta) loadMeta();
+    else if (query) refresh();
+    else if (netErr) refresh();
+  }
+  window.addEventListener("online", () => { if (netErr || !meta) retryNet(); });
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && (netErr || metaFailed)) retryNet(); });
+  function netRow() {
+    const li = document.createElement("li");
+    li.className = "empty net";
+    li.innerHTML = `<p>📡 ${esc(t("net_fail"))}</p><button class="btn" type="button">${esc(t("map_retry"))}</button>`;
+    li.querySelector("button").onclick = retryNet;
+    return li;
+  }
   const gridCache = {};
   function loadGrid(layer) {
     if (!gridCache[layer]) {
-      gridCache[layer] = fetch("data/" + layer + "/grid.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : [])).catch(() => [])
-        .then((rows) => (gridCache[layer] = rows));
+      gridCache[layer] = getJson("data/" + layer + "/grid.json", { cache: "no-cache" }, [])
+        .then((rows) => (gridCache[layer] = rows), () => { netFail++; delete gridCache[layer]; return []; });
     }
     return Promise.resolve(gridCache[layer]);
   }
@@ -474,9 +502,9 @@
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
-      tileCache[id] = fetch("data/" + id + ".json").then((r) => (r.ok ? r.json() : [])).catch(() => [])
+      tileCache[id] = getJson("data/" + id + ".json", undefined, [])
         .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : rows))
-        .then((rows) => (tileCache[id] = rows));
+        .then((rows) => (tileCache[id] = rows), () => { netFail++; delete tileCache[id]; return []; });
     }
     return Promise.resolve(tileCache[id]);
   }
@@ -493,8 +521,8 @@
   }
   function loadEvents() {
     if (!events) {
-      events = fetch("data/events.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : { items: [] }))
-        .catch(() => ({ items: [] })).then((d) => (events = d.items || []));
+      events = getJson("data/events.json", { cache: "no-cache" }, { items: [] })
+        .then((d) => (events = d.items || []), () => { netFail++; events = null; return []; });
     }
     return Promise.resolve(events);
   }
@@ -665,7 +693,7 @@
   const hit = (toks, r) => hit1(toks.whole, r, toks.fwhole) || toks.every(([q, fq]) => hit1(q, r, fq));
   const namesCache = {};
   function loadNames(layer) {
-    if (!namesCache[layer]) namesCache[layer] = fetch("data/names/" + layer + ".json").then((r) => (r.ok ? r.json() : [])).catch(() => []);
+    if (!namesCache[layer]) namesCache[layer] = getJson("data/names/" + layer + ".json", undefined, []).catch(() => { netFail++; delete namesCache[layer]; return []; });
     return namesCache[layer];
   }
   async function searchRefresh(my, c, layer) {
@@ -700,9 +728,10 @@
     gridMode = false;
     drawPlaces();
     select(null);
+    checkNet();
     renderList(shown.slice(0, listN), shown.length);
-    document.getElementById("nearbyCount").textContent = shown.length ? t("search_n").replace("{n}", shown.length.toLocaleString()) : "";
-    if (!shown.length && !(openOnly && hasHours())) document.getElementById("list").innerHTML = `<li class="empty">${esc(t("search_none"))}</li>`;
+    document.getElementById("nearbyCount").textContent = shown.length && !netErr ? t("search_n").replace("{n}", shown.length.toLocaleString()) : "";
+    if (!shown.length && !netErr && !(openOnly && hasHours())) document.getElementById("list").innerHTML = `<li class="empty">${esc(t("search_none"))}</li>`;
   }
 
   // ATM 화면의 달러 환율 한 줄. 값(data/usd.json)이 없거나 일주일 넘게 새 값이 없으면 숨긴다
@@ -730,8 +759,9 @@
   async function refresh(keep) {
     const my = ++seq;
     const c = catById(cat);
+    netSeen = netFail;
     // 자료 목록이 오기 전에 누르면 "근처에 없습니다"라고 하지 않고 비워 둔다. 자료가 오면 다시 불린다
-    if (!meta && cat !== "events") { document.getElementById("list").innerHTML = ""; return; }
+    if (!meta && cat !== "events") { const ul = document.getElementById("list"); ul.innerHTML = ""; if (metaFailed) ul.appendChild(netRow()); return; }
     if (mapState === "wait") return; // 지도가 준비되거나 못 받은 것이 정해지면 다시 불린다(최대 4초)
     paintColor(c.hex);
     const atmNote = document.getElementById("atmNote");
@@ -771,6 +801,7 @@
       listN = PAGE;
       const only = openOnly && hasHours();
       hint(only ? t("open_zoom") : ""); // 지역별 숫자는 문 닫은 곳도 센 것이라 알려 줌
+      checkNet();
       renderList(shown.slice(0, listN), only ? 0 : feats.reduce((a, f) => a + f.properties.count, 0));
       return;
     }
@@ -795,6 +826,7 @@
     setSrc("grid", EMPTY);
     gridMode = false;
     drawPlaces();
+    checkNet();
     if (keep === true) return;
     if (!detailOpen()) select(null);
     renderList(shown.slice(0, listN), shown.length);
@@ -950,7 +982,7 @@
     updateSavedBtn();
     const c = catById(cat);
     document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
-    document.getElementById("nearbyCount").textContent = total && mapState === "ok" && !(farEvents && cat === "events") ? t("in_view").replace("{n}", total.toLocaleString()) : "";
+    document.getElementById("nearbyCount").textContent = total && !netErr && mapState === "ok" && !(farEvents && cat === "events") ? t("in_view").replace("{n}", total.toLocaleString()) : "";
     const ul = document.getElementById("list");
     const box = document.getElementById("stayBox");
     if (cat === "stay") {
@@ -963,7 +995,9 @@
     // 약국·병원은 문 연 곳 가운데 가장 가까운 곳 먼저(기획 12/27). 없으면 그냥 가장 가까운 곳
     if (!subset) drawNear(((cat === "pharmacy" || cat === "medical") && shown.find((p) => p.st && p.st.o === true)) || items[0]);
     ul.innerHTML = "";
+    if (netErr) ul.appendChild(netRow()); // 일부만 받았을 때도 빠진 곳이 있음을 알림
     if (!items.length) {
+      if (netErr) return;
       ul.innerHTML = `<li class="empty">${esc(t(cat === "events" ? "no_events" : openOnly && hasHours() ? "open_none" : "no_results"))}</li>`;
       if (!subset) unknownBtn(ul);
       return;
@@ -1396,9 +1430,15 @@
     });
     document.getElementById("driverClose").onclick = close;
     document.getElementById("stBack").onclick = () => { close(); openPhrases(); };
+    const f0 = netFail;
     Promise.all(s.layers.map((l) => nearestOf(l, s.layers.length > 1 ? 1 : 2))).then((lists) => {
       if (my !== sitSeq) return;
       const found = [].concat(...lists), el = box.querySelector(".st-places");
+      if (!found.length && (netFail !== f0 || !meta)) {
+        el.innerHTML = `<p>📡 ${esc(t("net_fail"))}</p><button class="btn" type="button">${esc(t("map_retry"))}</button>`;
+        el.querySelector("button").onclick = () => { if (!meta) loadMeta(); setTimeout(() => showSituation(id), meta ? 0 : 1500); };
+        return;
+      }
       el.innerHTML = found.map((p, i) => `<button type="button" class="st-place" data-i="${i}"><span aria-hidden="true">${{ medical: "🏥", pharmacy: "💊", police: "🚓" }[p.cat.id]}</span><span><b>${esc(title(p))}</b><small>${p.st.today ? esc(p.st.today) + " " : ""}${stateTag(p)}</small></span><em>${fmtDist(p.d)} ›</em></button>`).join("");
       el.querySelectorAll(".st-place").forEach((b) => b.addEventListener("click", () => {
         const p = found[+b.dataset.i];
@@ -1796,6 +1836,24 @@
   })();
 
   // ---------- 시작 ----------
+  var metaFailed = false, metaBusy = false;
+  function loadMeta() {
+    if (meta || metaBusy) return;
+    metaBusy = true;
+    fetch("data/meta.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((m) => {
+      meta = m; metaBusy = false; metaFailed = false; netTry = 0;
+      clearTimeout(netTimer);
+      renderText();
+      refresh();
+      locate();
+    }, () => {
+      metaBusy = false; metaFailed = true;
+      refresh();
+      if (mapState === "wait") { const ul = document.getElementById("list"); ul.innerHTML = ""; ul.appendChild(netRow()); }
+      clearTimeout(netTimer);
+      netTimer = setTimeout(() => { if (!document.hidden) loadMeta(); }, [3, 6, 12, 30][Math.min(netTry++, 3)] * 1000);
+    });
+  }
   // 검색창: 입력이 0.25초 멈추면 거름. 지우면 지도 안 전체로
   (function () {
     const box = document.getElementById("q"), clr = document.getElementById("qClear");
@@ -1856,10 +1914,5 @@
   waitMap();
   window.knmMapLib = (ok) => (ok ? startMap() : mapFail()); // index.html의 지도 프로그램 줄이 부름
   if (window.maplibregl) startMap(); else if (window.knmMapErr) mapFail();
-  fetch("data/meta.json", { cache: "no-cache" }).then((r) => r.json()).then((m) => {
-    meta = m;
-    renderText();
-    refresh();
-    locate();
-  }).catch(() => hint("Data loading failed. Please reload."));
+  loadMeta();
 })();
