@@ -131,6 +131,7 @@
       clearTimeout(moveTimer);
       moveTimer = setTimeout(() => { const k = keepList; moveTimer = 0; keepList = false; refresh(k); }, 150);
     });
+    m.on("movestart", (e) => { if (e.originalEvent) before = null; }); // 손으로 움직임
     m.on("error", (e) => { if (mapState !== "ok") mapFail(); else console.warn(e && e.error); });
     m.on("style.load", () => {
       mapState = "ok";
@@ -842,6 +843,7 @@
       hint(only ? t("open_zoom") : ""); // 지역별 숫자는 문 닫은 곳도 센 것이라 알려 줌
       checkNet();
       renderList(shown.slice(0, listN), only ? 0 : feats.reduce((a, f) => a + f.properties.count, 0));
+      if (!picked) sheet.scrollTop = 0;
       return;
     }
     hint(Date.now() < abroadUntil ? t("abroad") : "");
@@ -881,7 +883,9 @@
     if (keep === true) return;
     syncPick();
     renderList(shown.slice(0, listN), shown.length);
-    if (scrollPick) { scrollPick = false; showRow(); }
+    if (!picked) sheet.scrollTop = 0;
+    else if (scrollPick) showRow();
+    scrollPick = false;
   }
 
   // 나라 코드(SG, GB...) → 고른 언어의 나라 이름
@@ -1323,7 +1327,7 @@
     let extra = "";
     // 병원·약국: 오늘 진료시간(국립중앙의료원 자료가 짝지어진 곳만)
     const hs = HOURS_CATS.includes(p.cat.id) ? openState(x) : null;
-    const tag = hs ? " " + stateTag({ st: hs }) : "";
+    const tag = hs ? " " + stateTag({ st: hs, x }) : "";
     if (x.w) extra += row(t("today_hours"), (hs.today === null ? esc(t("hours_unknown")) : hs.today ? esc(hs.today) : esc(t("closed_today"))) + tag);
     if (x.er) extra += row("🚑", esc(t("has_er"))) + `<div class="row hours-note">${esc(t("er_note"))}</div>`;
     if (p.cat.id === "embassy" && tel) extra += `<div class="row">📞 ${esc(tel)}</div>`;
@@ -1658,8 +1662,11 @@
     document.getElementById("detailCard").style.maxHeight = map.blank || side ? "" : Math.max(240, wide ? innerHeight - top - 32 : Math.min(innerHeight * 0.85, innerHeight - top - 170)) + "px"; // 지도가 170px은 보이게
   }
   addEventListener("resize", () => { if (detailOpen()) fitCard(); });
+  // 상세를 열기 전에 보던 자리. 닫으면 되돌린다(12/29 점검: 가까운 곳이 목록에서 빠짐). 그 사이 손으로 지도를 움직였으면 그대로 둠
+  let before = null;
   function showPicked(p) {
     if (cardWatch) cardWatch.disconnect();
+    if (!before) before = { center: map.getCenter(), zoom: map.getZoom(), kept: inBox(viewBox(0), p.lat, p.lon) };
     const card = document.getElementById("detailCard");
     if (map.blank) { // 지도가 없으면 가운데 위치만 기억
       if (query || !inBox(viewBox(0), p.lat, p.lon)) map.panTo([p.lon, p.lat]);
@@ -1680,6 +1687,12 @@
   function closeDetail() {
     if (cardWatch) { cardWatch.disconnect(); cardWatch = null; }
     document.getElementById("detail").hidden = true;
+    if (!before) return;
+    const b = before;
+    before = null;
+    // 목록을 그대로 둔 채 연 것이면 되돌릴 때도 목록(과 내려 본 자리)을 그대로 둠
+    map.jumpTo({ center: [b.center.lng, b.center.lat], zoom: b.zoom }, { pick: b.kept });
+    if (map.blank) refresh();
   }
   document.getElementById("detail").addEventListener("click", (e) => { if (e.target.id === "detail") closeDetail(); });
 
@@ -1834,6 +1847,7 @@
         return;
       }
       me = [la, lo];
+      before = null;
       showMe();
       map.jumpTo({ center: [me[1], me[0]], zoom: 14 });
       drawWalkRings();
@@ -1850,7 +1864,7 @@
       if (!done) { done = true; clearTimeout(guard); locFail(); }
     }, { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 });
   }
-  document.getElementById("locate").addEventListener("click", locate);
+  document.getElementById("locate").addEventListener("click", () => { sheet.scrollTop = 0; locate(); });
 
   // ---------- 목록 크게 보기(12/29 사장님 '가') ----------
   // 지도를 덮지 않는다. 목록은 화면의 절반까지만 커지고 지도는 늘 보인다(style.css body.list-big).
