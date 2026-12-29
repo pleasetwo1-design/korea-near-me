@@ -895,8 +895,16 @@
       const z = lang === "zh-CN" ? nm["zh-Hans"] || nm.zh : lang === "zh-TW" ? nm["zh-Hant"] || nm.zh : lang === "en" ? nm.off || nm.en : nm[lang];
       if (z || nm.off || nm.en) return z || nm.off || nm.en;
     }
-    return p.r ? p.r : p.n;
+    return p.r ? spaceRoman(p) : p.n;
   }
+  // 로마자로만 보이는 긴 이름은 끝의 종류 낱말을 띄워 읽기 쉽게(한글 이름에 그 낱말이 있을 때만)
+  const ROMAN_KIND = [["박물관", "bakmulgwan"], ["미술관", "misulgwan"], ["기념관", "ginyeomgwan"], ["전시관", "jeonsigwan"], ["과학관", "gwahakgwan"], ["문화관", "munhwagwan"], ["도서관", "doseogwan"],
+    ["경찰서", "gyeongchalseo"], ["지구대", "jigudae"], ["파출소", "pachulso"], ["약국", "yakguk"], ["한의원", "hanuiwon"], ["의원", "uiwon"], ["병원", "byeongwon"], ["공원", "gongwon"], ["시장", "sijang"]];
+  function spaceRoman(p) {
+    return ROMAN_KIND.reduce((r, [ko, en]) => (p.n.includes(ko) ? r.replace(new RegExp("([a-z]{3,})(" + en + ")(?![a-z])", "gi"), "$1 $2") : r), p.r);
+  }
+  const isRoman = (p) => lang !== "ko" && cat !== "events" && !!p.r && p.r !== p.n && title(p) === spaceRoman(p);
+  const koLine = (p) => (isRoman(p) ? `<div class="li-ko" lang="ko">${esc(p.n)}</div>` : "");
   // 박물관 쉬는 날: 자주 나오는 말만 바꾼다. 모르는 말이 하나라도 있으면 원문 그대로,
   // 괄호 속 예외 설명이 있으면 바꾼 글 아래에 원문도 보여 준다
   const CL_DAYS = "일월화수목금토";
@@ -988,7 +996,7 @@
       if (p.shut) li.classList.add("shut");
       badge = `<span class="st">${stateTag(p)}</span>` + badge;
       li.innerHTML = `<span class="num">${catIcon(cat)}</span>
-        <div class="li-main"><div class="li-name">${badge}${esc(title(p))}</div><div class="li-sub">${PIN_SVG}${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
+        <div class="li-main"><div class="li-name${isRoman(p) ? " two" : ""}">${badge}${esc(title(p))}</div>${koLine(p)}<div class="li-sub">${PIN_SVG}${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
         <span class="li-dist">${fmtDist(p.d)}</span>`;
       li.addEventListener("click", () => { select(p); openDetail(p); });
       ul.appendChild(li);
@@ -1008,7 +1016,7 @@
     nearP = p || null;
     b.classList.toggle("none", !p);
     b.innerHTML = p ? `<span class="near-ic">${catIcon(cat)}</span>
-      <span class="near-main"><span class="near-name">${stateTag(p)}${esc(title(p))}</span><span class="near-dist">${PIN_SVG}${fmtDist(p.d)}</span></span><span class="chev" aria-hidden="true"></span>` : "";
+      <span class="near-main"><span class="near-name${isRoman(p) ? " two" : ""}">${stateTag(p)}${esc(title(p))}</span>${koLine(p)}<span class="near-dist">${PIN_SVG}${fmtDist(p.d)}</span></span><span class="chev" aria-hidden="true"></span>` : "";
   }
   document.getElementById("nearCard").addEventListener("click", () => { if (nearP) { select(nearP); openDetail(nearP); } });
   function unknownBtn(ul) {
@@ -1313,15 +1321,14 @@
       <h3 class="st-h">${esc(t("st_q"))}</h3>
       ${SITUATIONS.map((x) => `<button class="st-row ${x.id}" type="button" data-sit="${x.id}"><span>${x.icon}</span><span>${esc(t("st_" + x.id))}</span><span class="chev">›</span></button>`).join("")}
       <h3 class="st-h">${esc(t("st_shop"))}</h3>
-      ${PHRASES.map((ph) => `<button class="phrase-item" type="button" data-ph="${ph.id}"><span>${ph.icon}</span><span>${esc(lang === "ko" ? ph.ko.split("\n")[0] : ph.title[i] || ph.title[0])}</span></button>`).join("")}
+      <div class="ph-grid">${PHRASES.map((ph) => `<button class="phrase-item" type="button" data-ph="${ph.id}"><span>${ph.icon}</span><span>${esc(lang === "ko" ? ph.ko.split("\n")[0] : ph.title[i] || ph.title[0])}</span></button>`).join("")}</div>
       <h2 style="margin-top:18px">🔁 ${esc(t("conv_title"))}</h2>
       <p class="lead">${esc(t("conv_note"))}</p>
       <div class="conv-btns">
         <a class="btn conv papago" href="https://papago.naver.com/?sk=${lang === "ko" ? "ko" : "auto"}&tk=${lang === "ko" ? "en" : "ko"}" target="_blank" rel="noopener">Papago</a>
         <a class="btn conv google" href="https://translate.google.com/?sl=auto&tl=${lang === "ko" ? "en" : "ko"}&op=translate" target="_blank" rel="noopener">Google ${esc(t("conv_translate"))}</a>
       </div>
-      ${window.NONUM ? `<button class="nonum-open" type="button" id="nnOpen"><span>📵</span><span><b>${esc(nn(0))}</b><small>${esc(nn(1))}</small></span><span class="chev">›</span></button>` : ""}
-      <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
+      ${window.NONUM ? `<button class="nonum-open" type="button" id="nnOpen"><span>📵</span><span><b>${esc(nn(0))}</b><small>${esc(nn(1))}</small></span><span class="chev">›</span></button>` : ""}`;
     const box = document.getElementById("phraseList");
     box.querySelector(".sos-info").addEventListener("click", (e) => {
       const n = box.querySelector(".sos-notes");
@@ -1332,7 +1339,6 @@
     document.getElementById("phX").onclick = () => { document.getElementById("phrases").hidden = true; };
     document.getElementById("phrases").hidden = false;
     const nb = document.getElementById("nnOpen"); if (nb) nb.onclick = openNoNum;
-    document.getElementById("phClose").onclick = () => { document.getElementById("phrases").hidden = true; };
   }
   document.getElementById("helpBtn").addEventListener("click", openPhrases);
 
