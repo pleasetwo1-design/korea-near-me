@@ -75,12 +75,15 @@ window.KNMHours = (function () {
       return /^(1월1일|1\.1\.?|신정)(당일)?$/.test(w) && md === "01-01";
     });
   }
+  // 기준일이 3년 넘은 시간은 지금 시간이라고 할 수 없어 쓰지 않는다(12/30 검토). 새 자료가 오면 다시 쓰인다
+  const old = (rd, ms) => !!rd && (ms === undefined ? Date.now() : ms) - Date.parse(String(rd).slice(0, 7) + "-01") > 3 * 365 * 864e5;
   function state(x, ms) {
     if (ms === undefined) ms = Date.now();
+    if (x && x.o && old(x.rd, ms)) return UNKNOWN;
     if (x && x.cl && closedToday(x.cl, ms)) return { o: false, left: null, today: "" };
     if (x && x.w) return week(x.w, ms);
     if (x && x.o) return text(x.o, ms);
     return UNKNOWN;
   }
-  return { state };
+  return { state, old };
 })();

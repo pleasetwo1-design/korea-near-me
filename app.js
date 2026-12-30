@@ -288,11 +288,16 @@
     }
   }
   window.addEventListener("resize", fitTiles);
+  // 바깥 첫 줄에 보이는 분류
+  function firstRow(list, cur) {
+    const first = list.slice(0, FIRST);
+    if (cur && !first.includes(cur)) first[FIRST - 1] = cur;
+    return first;
+  }
   function drawMenu() {
     const list = groupList(), cur = groupOf(cat), hex = catById(cat).hex;
     // 지금 보는 분류가 첫 줄에 없으면 마지막 자리에 그것을 보여 준다
-    const first = list.slice(0, FIRST);
-    if (cur && !first.includes(cur)) first[FIRST - 1] = cur;
+    const first = firstRow(list, cur);
     const short = (g) => (g.id === "wifi" ? t("chip_wifi") : groupName(g)); // 첫 줄은 좁아서 짧게
     const one = (g) => chip(g, g === cur, short(g), groupIcon(g), hex, `role="tab" data-group="${g.id}"${members(g).length === 1 ? ` data-cat="${members(g)[0]}"` : ""}`);
     const more = chip(null, false, t("more"), ICO.more, hex, 'id="moreBtn" aria-haspopup="dialog"');
@@ -326,12 +331,12 @@
   let menuEdit = false;
   function drawMenuSheet() {
     const list = groupList(), cur = groupOf(cat);
-    const head = `<div class="menu-head"><h2>${esc(t(menuEdit ? "menu_order" : "menu_all"))}</h2><button type="button" class="menu-link" id="menuMode">${esc(t(menuEdit ? "menu_done" : "menu_order"))}</button></div>`;
+    const head = `<div class="menu-head"><h2>${esc(t(menuEdit ? "menu_order" : "more"))}</h2><button type="button" class="menu-link" id="menuMode">${esc(t(menuEdit ? "menu_done" : "menu_order"))}</button></div>`;
     const body = menuEdit
       ? `<p class="menu-note">${esc(t("menu_note").replace("{n}", FIRST))}</p>` + list.map((g, i) => `<div class="menu-row${i === FIRST - 1 ? " cut" : ""}"><span aria-hidden="true">${groupIcon(g)}</span><span class="name">${esc(groupName(g))}</span>
           <button type="button" data-move="${g.id}" data-d="-1" aria-label="${esc(groupName(g))} ▲"${i ? "" : " disabled"}>▲</button><button type="button" data-move="${g.id}" data-d="1" aria-label="${esc(groupName(g))} ▼"${i < list.length - 1 ? "" : " disabled"}>▼</button></div>`).join("") +
         `<button type="button" class="menu-link" id="menuReset">${esc(t("menu_reset"))}</button>`
-      : `<div class="menu-grid">${list.map((g) => `<button type="button" data-pick="${g.id}"${g === cur ? ' class="on"' : ""}><span aria-hidden="true">${groupIcon(g)}</span>${esc(groupName(g))}</button>`).join("")}</div>`;
+      : `<div class="menu-grid">${list.filter((g) => !firstRow(list, cur).includes(g)).map((g) => `<button type="button" data-pick="${g.id}"><span aria-hidden="true">${groupIcon(g)}</span>${esc(groupName(g))}</button>`).join("")}</div>`;
     document.getElementById("menuList").innerHTML = head + body + `<button type="button" class="btn" id="menuClose">${esc(t("close"))}</button>`;
   }
   const closeMenu = () => { document.getElementById("menu").hidden = true; menuEdit = false; };
@@ -504,7 +509,8 @@
   }
   // 같은 자리에 낱말 순서만 다른 같은 이름(로얄호텔서울·서울로얄호텔)은 하나만: 영어 이름이 띄어 적힌 쪽
   function dedupeStay(rows) {
-    const best = new Map(), keyOf = (r) => r[0] + "," + r[1] + [...r[2].replace(/\s|\(주\)|주식회사/g, "")].sort().join("");
+    // 괄호 속에 영어 이름을 덧붙여 적은 것도 같은 이름으로 본다
+    const best = new Map(), keyOf = (r) => r[0] + "," + r[1] + [...r[2].replace(/\([^)]*[A-Za-z][^)]*\)/g, "").replace(/\s|\(주\)|주식회사/g, "")].sort().join("");
     for (const r of rows) { const k = keyOf(r), b = best.get(k); if (!b || (/\s/.test(r[3]) && !/\s/.test(b[3]))) best.set(k, r); }
     return rows.filter((r) => best.get(keyOf(r)) === r);
   }
@@ -529,10 +535,12 @@
       return r;
     }));
   }
+  // 여행자와 상관없는 것(직원·학생 교육, 영화 상영, 학교 등을 돌아다니는 공연, 이름이 한 글자)은 뺀다
+  const forVisitor = (r) => !/정기교육|보수교육|직무교육|산업안전|영화\s*상영|학교\s*연계|찾아가는/.test(r[2]) && (r[6] || {}).ds !== "교육" && r[2].trim().length > 1;
   function loadEvents() {
     if (!events) {
       events = getJson("data/events.json", { cache: "no-cache" }, { items: [] })
-        .then((d) => (events = (d.items || []).filter((r) => !/정기교육|보수교육|직무교육|산업안전|영화\s*상영/.test(r[2]))), () => { netFail++; events = null; return []; });
+        .then((d) => (events = (d.items || []).filter(forVisitor)), () => { netFail++; events = null; return []; });
     }
     return Promise.resolve(events);
   }
@@ -897,7 +905,7 @@
   }
 
   // ---------- 지금 문 열었나? (계산은 hours.js. 한국 시간 기준, 모르면 null) ----------
-  const HOURS_CATS = ["toilet", "pharmacy", "medical", "museum"]; // 여는 시간 자료가 있는 분류
+  const HOURS_CATS = ["pharmacy", "medical", "museum"]; // 여는 시간 자료가 있는 분류
   const SOON = 60; // 닫히기 몇 분 전부터 알려 줄지
   const openState = (x) => window.KNMHours.state(x);
   let openOnly = false;      // '지금 문 연 곳만' 단추(앱을 새로 열면 꺼진 상태로 시작)
@@ -976,6 +984,11 @@
   }
   // 지도 자료에 이름도 은행도 없는 ATM은 자료에 "ATM"으로만 들어 있다(scripts/build_osm.py)
   const noBankAtm = (p) => p.cat.id === "atm" && p.n === "ATM";
+  // 로마자 이름. 회사 종류를 소리로 옮긴 말(주식회사 = Jusikhoesa)은 뜻이 없어 뺀다
+  function romanTitle(p) {
+    const r = spaceRoman(p).replace(/\b(jusikhoesa|yuhanhoesa|nongeobhoesabeobin)\b\s*|\((ju|yu)\)\s*/gi, "").trim();
+    return r ? r.charAt(0).toUpperCase() + r.slice(1) : p.n;
+  }
   function title(p) {
     if (noBankAtm(p)) return t("atm_unknown");
     if (lang === "ko" || p.cat.id === "events") return p.n;
@@ -984,8 +997,12 @@
       const z = lang === "zh-CN" ? nm["zh-Hans"] || nm.zh : lang === "zh-TW" ? nm["zh-Hant"] || nm.zh : lang === "en" ? nm.off || nm.en : nm[lang];
       if (z || nm.off || nm.en) return z || nm.off || nm.en;
     }
-    return p.r ? spaceRoman(p) : p.n;
+    return p.r ? romanTitle(p) : p.n;
   }
+  // 한국어 주소 앞에 붙이는 시·도 영어 이름(확실한 것만. 길 이름까지의 영어 주소는 자료가 없다)
+  const AREAS = [["서울", "Seoul"], ["부산", "Busan"], ["대구", "Daegu"], ["인천", "Incheon"], ["전남광주", "Jeonnam-Gwangju"], ["광주광역", "Gwangju"], ["대전", "Daejeon"], ["울산", "Ulsan"], ["세종", "Sejong"],
+    ["경기", "Gyeonggi"], ["강원", "Gangwon"], ["충청북", "North Chungcheong"], ["충청남", "South Chungcheong"], ["전북", "Jeonbuk"], ["전라북", "Jeonbuk"], ["전라남", "South Jeolla"], ["경상북", "North Gyeongsang"], ["경상남", "South Gyeongsang"], ["제주", "Jeju"]];
+  const area = (a) => (lang === "ko" ? "" : (AREAS.find(([k]) => String(a || "").startsWith(k)) || [])[1] || "");
   // 로마자로만 보이는 긴 이름은 끝의 종류 낱말을 띄워 읽기 쉽게(한글 이름에 그 낱말이 있을 때만)
   const ROMAN_KIND = [["박물관", "bakmulgwan"], ["미술관", "misulgwan"], ["기념관", "ginyeomgwan"], ["전시관", "jeonsigwan"], ["과학관", "gwahakgwan"], ["문화관", "munhwagwan"], ["도서관", "doseogwan"],
     ["경찰서", "gyeongchalseo"], ["지구대", "jigudae"], ["파출소", "pachulso"], ["약국", "yakguk"], ["한의원", "hanuiwon"], ["의원", "uiwon"], ["병원", "byeongwon"], ["공원", "gongwon"], ["시장", "sijang"]];
@@ -1001,7 +1018,7 @@
     if (p.cat.id === "police") { const v = policeRoman(p.r); if (v) return v; }
     return ROMAN_KIND.reduce((r, [ko, en]) => (p.n.includes(ko) && !(ko === "의원" && p.n.includes("한의원")) ? r.replace(new RegExp("([a-z]{3,})(" + en + ")(?![a-z])", "gi"), "$1 $2") : r), p.r);
   }
-  const isRoman = (p) => lang !== "ko" && cat !== "events" && !!p.r && p.r !== p.n && title(p) === spaceRoman(p);
+  const isRoman = (p) => lang !== "ko" && cat !== "events" && !!p.r && p.r !== p.n && title(p) === romanTitle(p);
   const koLine = (p) => (isRoman(p) ? `<div class="li-ko" lang="ko">${esc(p.n)}</div>` : "");
   // 박물관 쉬는 날: 자주 나오는 말만 바꾼다. 모르는 말이 하나라도 있으면 원문 그대로,
   // 괄호 속 예외 설명이 있으면 바꾼 글 아래에 원문도 보여 준다
@@ -1090,7 +1107,7 @@
       let badge = "";
       if (cat === "events") {
         const w = eventWhen(p.x);
-        sub = w.range + " · " + (p.x.pl || p.a);
+        sub = w.range + " · " + (area(p.a) || p.x.pl || p.a);
         if (w.on) badge = `<span class="now">${esc(t("now_on"))}</span>`;
       }
       // 박물관은 요일별 자료가 없어도 운영 시간은 있다. 시간을 보여 주고 쉬는 날은 상세에서 보게 한다
@@ -1212,7 +1229,7 @@
     document.getElementById("phraseList").innerHTML = `<h2>★ ${esc(t("saved_title"))}</h2>
       <p class="lead">${esc(t("saved_note"))}</p>
       <ul class="saved-list">${l.map((p, k) => `<li data-k="${k}"><span class="num" style="background:${p.cat.hex}">${p.cat.icon}</span>
-        <div class="li-main"><div class="li-name">${esc(title(p))}</div><div class="li-sub">${esc([typeLabel(p), p.a].filter(Boolean).join(" · "))}</div></div>
+        <div class="li-main"><div class="li-name">${esc(title(p))}</div><div class="li-sub">${esc([typeLabel(p), area(p.a), p.a].filter(Boolean).join(" · "))}</div></div>
         <span class="li-dist">${p.d != null ? fmtDist(p.d) : ""}</span></li>`).join("")}</ul>
       <div class="btns"><button class="btn wide" type="button" id="phClose">${esc(t("close"))}</button></div>`;
     const box = document.getElementById("phraseList");
@@ -1335,7 +1352,7 @@
     if (p.cat.id === "wifi") {
       if (x.ssid) extra += row(t("ssid"), esc(x.ssid));
     } else if (p.cat.id === "toilet") {
-      if (x.o) extra += row(t("open_hours"), esc(x.o) + tag);
+      if (x.o && !window.KNMHours.old(x.rd)) extra += row(t("open_hours"), esc(x.o) + tag);
       if (x.rd) extra += row(t("record_date"), esc(x.rd));
       if (x.q) extra += `<div class="warn">⚠️ ${esc(t("loc_unsure"))}</div>`; // 자료의 위치와 주소가 크게 다른 곳(scripts/fix_toilets.py)
       const tags = [x.h ? t("accessible") : "", x.b ? t("diaper") : ""].filter(Boolean);
@@ -1384,7 +1401,7 @@
       <h2>${esc(title(p))}</h2>
       ${title(p) !== p.n && !noBankAtm(p) ? `<div class="ko">${esc(p.n)}</div>` : ""}
       ${p.cat.id === "museum" ? `<button type="button" class="mu-jump" id="muJump" hidden></button>` : ""}
-      <div class="row">${esc(p.a)}</div>
+      <div class="row">${area(p.a) ? `<b>${area(p.a)}</b> ` : ""}${esc(p.a)}</div>
       ${extra}
       ${p.cat.id === "toilet" ? `<div id="toiletBox" class="toilet-box" hidden></div>` : ""}
       ${p.cat.id === "museum" ? `<div id="museumBox" class="museum-box" hidden></div>` : ""}
