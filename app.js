@@ -517,14 +517,23 @@
     return rows.filter((r) => best.get(keyOf(r)) === r);
   }
   // 약국 영어 이름: '약국'은 Pharmacy, 이름 전체가 영어에서 온 말일 때만 그 영어로. 우리말 이름은 지어 옮기지 않고 로마자 그대로
-  const LOAN = { 센터: "Center", 에이스: "Ace", 메디칼: "Medical", 메디컬: "Medical", 스타: "Star", 그린: "Green", 스마일: "Smile", 올리브: "Olive", 오렌지: "Orange", 비타민: "Vitamin", 레몬: "Lemon", 드림: "Dream", 플러스: "Plus", 프라자: "Plaza", 플라자: "Plaza", 굿모닝: "Good Morning", 스마트: "Smart", 해피: "Happy", 메가타운: "Megatown" };
+  const LOAN = { 센터: "Center", 에이스: "Ace", 메디칼: "Medical", 메디컬: "Medical", 스타: "Star", 그린: "Green", 스마일: "Smile", 올리브: "Olive", 오렌지: "Orange", 비타민: "Vitamin", 레몬: "Lemon", 드림: "Dream", 플러스: "Plus", 프라자: "Plaza", 플라자: "Plaza", 굿모닝: "Good Morning", 스마트: "Smart", 해피: "Happy", 메가타운: "Megatown", 오케이: "OK", 도레미: "Doremi" };
+  const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
+  function pharmacyName(ko, roman) {
+    const [before, after] = ko.includes("약국") ? [ko.slice(0, ko.indexOf("약국")), ko.slice(ko.indexOf("약국") + 2)] : [ko, ""];
+    const m = roman.match(/^(.*?)\s*yak ?guk\s*(.*)$/i);
+    let head = (m ? m[1] : roman).trim();
+    // 붙여 쓴 이름을 '약국' 앞에서 자르면 받침이 이어 읽은 꼴로 남음(Hangug → Hanguk)
+    if (m && m[1] && !/\s$/.test(m[1])) head = head.replace(/([^n])g$/, "$1k").replace(/r$/, "l").replace(/b$/, "p");
+    const tail = (m ? m[2] : "").replace(/^[,\s]+/, "").trim();
+    if (!m && /^[a-z]/.test(roman) && !/약국$/.test(ko)) return LOAN[before] ? LOAN[before] + " Pharmacy" : roman; // 괄호 속 영어만 온 것
+    const stem = LOAN[before.replace(/\s+/g, "")] || head;
+    if (!stem) return tail ? cap(tail) + " Pharmacy" : roman; // '약국Revive'처럼 이름이 뒤에 온 것
+    const branch = /점\)?\s*$/.test(after) && /jeom$/i.test(tail) ? tail.replace(/\s*jeom$/i, "") : "";
+    return cap(stem) + " Pharmacy" + (branch ? ", " + cap(branch) + " branch" : tail ? " " + cap(tail) : "");
+  }
   function pharmacyNames(rows) {
-    for (const r of rows) {
-      if (!/약국$/.test(r[2]) || !r[3] || / Pharmacy$/.test(r[3])) continue;
-      const stem = r[2].replace(/\s*약국$/, "").trim();
-      const base = LOAN[stem] || r[3].replace(/\s*yakguk$/i, "").trim();
-      if (base) r[3] = base.charAt(0).toUpperCase() + base.slice(1) + " Pharmacy";
-    }
+    for (const r of rows) if (r[3] && !/Pharmacy/.test(r[3])) r[3] = pharmacyName(String(r[2]).trim(), r[3]);
     return rows;
   }
   function loadTile(layer, key) {
@@ -779,7 +788,7 @@
     const eng = (p) => (/[A-Z].*[A-Z]|\s/.test(p.r || "") ? 1 : 0) - (/^\(주\)|주식회사/.test(p.n) ? 1 : 0);
     const best = new Map();
     for (const p of shown) { const k = p.lat + "," + p.lon, b = best.get(k); if (!b || eng(p) > eng(b)) best.set(k, p); }
-    shown = openFirst(onlyOpen(shown.filter((p) => best.get(p.lat + "," + p.lon) === p)));
+    shown = onlyOpen(shown.filter((p) => best.get(p.lat + "," + p.lon) === p)); // 이름으로 찾을 때는 가까운 순서 그대로
     shown.forEach((p, i) => { p.i = i; });
     listN = PAGE;
     hint("");
@@ -1433,11 +1442,11 @@
       ${p.cat.id === "museum" ? `<div id="museumBox" class="museum-box" hidden></div>` : ""}
       <div class="btns">
         ${showCall ? `<a class="btn primary wide" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}</a>` : ""}
-        <a class="btn two" href="${kakao}" target="_blank" rel="noopener"><span>🧭 ${esc(t(byAddr ? "find_addr" : "directions"))}</span><small>Kakao Map</small></a>
-        <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
+        <a class="btn two" href="${naver}" target="_blank" rel="noopener"><span>🔎 Naver Map</span><small>${esc(t("find_addr"))}</small></a>
+        <a class="btn two" href="${kakao}" target="_blank" rel="noopener"><span>🧭 Kakao Map</span><small>${esc(t(byAddr ? "find_addr" : "directions"))}</small></a>
+        <button class="btn wide" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
         <button class="btn wide" type="button" id="btnMore" aria-expanded="false">${esc(t("more"))} ▾</button>
         <div class="btns more-btns" id="moreBtns" hidden>
-        <a class="btn two" href="${naver}" target="_blank" rel="noopener"><span>🔎 Naver Map</span><small>${esc(t("find_addr"))}</small></a>
         <button class="btn" type="button" id="btnCopy">📋 ${esc(t("copy_ko"))}</button>
         <button class="btn" type="button" id="btnSave">${isSaved(p) ? "★ " + esc(t("saved")) : "☆ " + esc(t("save"))}</button>
         <a class="btn" href="${google}" target="_blank" rel="noopener">🧭 Google Maps</a>
