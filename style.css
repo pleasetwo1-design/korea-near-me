@@ -512,3 +512,16 @@ h1 { font-size: 22px; }
 .taxi .driver-box .big { overflow-wrap: anywhere; }
 .maplibregl-ctrl-top-right { max-width: calc(100% - 64px); }
 .hint { top: 58px; } /* 오른쪽 위 지도 출처와 겹치지 않게 */
+
+/* 장소 창: 나머지 단추는 접어 둠 */
+.more-btns { grid-column: 1 / -1; margin-top: 0; }
+.more-btns[hidden] { display: none; }
+/* 지도가 안 뜰 때(12/30): 빈 지도를 접고 검색과 목록을 위로 */
+@media (max-width: 899px) {
+  body.map-off .mapwrap { flex: 0 0 auto; min-height: 0; }
+  body.map-off .mapbox { flex: none; display: flex; flex-direction: column; align-items: center; gap: 8px; border: 0; background: none; box-shadow: none; padding: 4px 0 8px; overflow: visible; }
+  body.map-off #map, body.map-off #listToggle { display: none; }
+  body.map-off .map-note { position: static; transform: none; order: 1; }
+  body.map-off .locate { position: static; order: 2; }
+  body.map-off .sheet { flex: 1 1 auto; max-height: none; }
+}

@@ -166,6 +166,8 @@
   }
   function drawMapNote(on) {
     mapNote = on;
+    document.body.classList.toggle("map-off", on); // 빈 지도는 접고 검색과 목록을 위로
+    drawFindBtn();
     const b = document.getElementById("mapNote");
     b.hidden = !on;
     if (!on) return;
@@ -514,11 +516,22 @@
     for (const r of rows) { const k = keyOf(r), b = best.get(k); if (!b || (/\s/.test(r[3]) && !/\s/.test(b[3]))) best.set(k, r); }
     return rows.filter((r) => best.get(keyOf(r)) === r);
   }
+  // 약국 영어 이름: '약국'은 Pharmacy, 이름 전체가 영어에서 온 말일 때만 그 영어로. 우리말 이름은 지어 옮기지 않고 로마자 그대로
+  const LOAN = { 센터: "Center", 에이스: "Ace", 메디칼: "Medical", 메디컬: "Medical", 스타: "Star", 그린: "Green", 스마일: "Smile", 올리브: "Olive", 오렌지: "Orange", 비타민: "Vitamin", 레몬: "Lemon", 드림: "Dream", 플러스: "Plus", 프라자: "Plaza", 플라자: "Plaza", 굿모닝: "Good Morning", 스마트: "Smart", 해피: "Happy", 메가타운: "Megatown" };
+  function pharmacyNames(rows) {
+    for (const r of rows) {
+      if (!/약국$/.test(r[2]) || !r[3] || / Pharmacy$/.test(r[3])) continue;
+      const stem = r[2].replace(/\s*약국$/, "").trim();
+      const base = LOAN[stem] || r[3].replace(/\s*yakguk$/i, "").trim();
+      if (base) r[3] = base.charAt(0).toUpperCase() + base.slice(1) + " Pharmacy";
+    }
+    return rows;
+  }
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
       tileCache[id] = getJson("data/" + id + ".json", undefined, [])
-        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : layer === "stay" ? dedupeStay(rows) : rows))
+        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : layer === "stay" ? dedupeStay(rows) : layer === "pharmacy" ? pharmacyNames(rows) : rows))
         // 박물관 영문 이름만 못 받았으면 이 칸은 기억하지 않고 다음에 다시 받는다
         .then((rows) => { if (layer === "museum" && !museumNames) delete tileCache[id]; else tileCache[id] = rows; return rows; }, () => { netFail++; delete tileCache[id]; return []; });
     }
@@ -766,7 +779,7 @@
     const eng = (p) => (/[A-Z].*[A-Z]|\s/.test(p.r || "") ? 1 : 0) - (/^\(주\)|주식회사/.test(p.n) ? 1 : 0);
     const best = new Map();
     for (const p of shown) { const k = p.lat + "," + p.lon, b = best.get(k); if (!b || eng(p) > eng(b)) best.set(k, p); }
-    shown = onlyOpen(shown.filter((p) => best.get(p.lat + "," + p.lon) === p));
+    shown = openFirst(onlyOpen(shown.filter((p) => best.get(p.lat + "," + p.lon) === p)));
     shown.forEach((p, i) => { p.i = i; });
     listN = PAGE;
     hint("");
@@ -844,7 +857,7 @@
       const o = origin(), box = viewBox(0);
       shown = near.filter((r) => inBox(box, r[0], r[1])).filter((r) => !(cat === "stay" && layer === "stay") || ((r[6] || {}).t === "homestay") === stayHome)
         .map((r) => place(c, r, o)).sort((a, b) => a.d - b.d);
-      shown = onlyOpen(shown);
+      shown = openFirst(onlyOpen(shown));
       gridMode = true;
       shown.forEach((p, i) => { p.i = i; });
       listN = PAGE;
@@ -868,7 +881,7 @@
       all.push(place(c, r, o));
     }
     all.sort((a, b) => a.d - b.d);
-    let near = onlyOpen(all);
+    let near = openFirst(onlyOpen(all));
     // 지도 안에 한 곳도 없으면 가까운 구역의 곳을 보여 준다(12/29 점검 7). 문 연 곳 단추 때문에 빈 것은 그대로 둠
     nearby = false;
     if (!all.length && cat !== "events" && mapState === "ok" && keep !== true) {
@@ -878,7 +891,7 @@
       if (cat === "stay" && layer === "stay") more = more.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
       // 지금 보는 자리에서 가까운 순(적히는 거리는 내 위치 기준)
       const off = (p) => distM([c0.lat, c0.lng], [p.lat, p.lon]);
-      near = onlyOpen(more.map((r) => place(c, r, o)).sort((a, b) => off(a) - off(b)));
+      near = openFirst(onlyOpen(more.map((r) => place(c, r, o)).sort((a, b) => off(a) - off(b))));
       nearby = near.length > 0;
     }
     if (keep === true) {
@@ -932,6 +945,8 @@
     unknownRows = list.filter((p) => p.st.o === null);
     return list.filter((p) => p.st.o !== null && !p.shut);
   }
+  // 문 닫은 곳은 뒤로(가까운 순서는 그대로). 12/30 점검: 닫은 약국이 연 곳 사이에 섞여 있었음
+  const openFirst = (list) => (hasHours() ? list.filter((p) => !p.shut).concat(list.filter((p) => p.shut)) : list);
   function drawPlaces() {
     setSrc("places", { type: "FeatureCollection", features: shown.map((p) => ({
       type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i, m: pinImage(p) } })) });
@@ -1002,7 +1017,18 @@
   // 한국어 주소 앞에 붙이는 시·도 영어 이름(확실한 것만. 길 이름까지의 영어 주소는 자료가 없다)
   const AREAS = [["서울", "Seoul"], ["부산", "Busan"], ["대구", "Daegu"], ["인천", "Incheon"], ["전남광주", "Jeonnam-Gwangju"], ["광주광역", "Gwangju"], ["대전", "Daejeon"], ["울산", "Ulsan"], ["세종", "Sejong"],
     ["경기", "Gyeonggi"], ["강원", "Gangwon"], ["충청북", "North Chungcheong"], ["충청남", "South Chungcheong"], ["전북", "Jeonbuk"], ["전라북", "Jeonbuk"], ["전라남", "South Jeolla"], ["경상북", "North Gyeongsang"], ["경상남", "South Gyeongsang"], ["제주", "Jeju"]];
-  const area = (a) => (lang === "ko" ? "" : (AREAS.find(([k]) => String(a || "").startsWith(k)) || [])[1] || "");
+  const GU = {
+    Seoul: { 종로구: "Jongno-gu", 중구: "Jung-gu", 용산구: "Yongsan-gu", 성동구: "Seongdong-gu", 광진구: "Gwangjin-gu", 동대문구: "Dongdaemun-gu", 중랑구: "Jungnang-gu", 성북구: "Seongbuk-gu", 강북구: "Gangbuk-gu", 도봉구: "Dobong-gu", 노원구: "Nowon-gu", 은평구: "Eunpyeong-gu", 서대문구: "Seodaemun-gu", 마포구: "Mapo-gu", 양천구: "Yangcheon-gu", 강서구: "Gangseo-gu", 구로구: "Guro-gu", 금천구: "Geumcheon-gu", 영등포구: "Yeongdeungpo-gu", 동작구: "Dongjak-gu", 관악구: "Gwanak-gu", 서초구: "Seocho-gu", 강남구: "Gangnam-gu", 송파구: "Songpa-gu", 강동구: "Gangdong-gu" },
+    Busan: { 중구: "Jung-gu", 서구: "Seo-gu", 동구: "Dong-gu", 영도구: "Yeongdo-gu", 부산진구: "Busanjin-gu", 동래구: "Dongnae-gu", 남구: "Nam-gu", 북구: "Buk-gu", 해운대구: "Haeundae-gu", 사하구: "Saha-gu", 금정구: "Geumjeong-gu", 강서구: "Gangseo-gu", 연제구: "Yeonje-gu", 수영구: "Suyeong-gu", 사상구: "Sasang-gu", 기장군: "Gijang-gun" },
+    Jeju: { 제주시: "Jeju-si", 서귀포시: "Seogwipo-si" },
+  };
+  const area = (a) => {
+    if (lang === "ko") return "";
+    const city = (AREAS.find(([k]) => String(a || "").startsWith(k)) || [])[1];
+    if (!city) return "";
+    const gu = GU[city] && GU[city][String(a).split(/\s+/)[1]];
+    return gu ? gu + ", " + city : city;
+  };
   // 로마자로만 보이는 긴 이름은 끝의 종류 낱말을 띄워 읽기 쉽게(한글 이름에 그 낱말이 있을 때만)
   const ROMAN_KIND = [["박물관", "bakmulgwan"], ["미술관", "misulgwan"], ["기념관", "ginyeomgwan"], ["전시관", "jeonsigwan"], ["과학관", "gwahakgwan"], ["문화관", "munhwagwan"], ["도서관", "doseogwan"],
     ["경찰서", "gyeongchalseo"], ["지구대", "jigudae"], ["파출소", "pachulso"], ["약국", "yakguk"], ["한의원", "hanuiwon"], ["의원", "uiwon"], ["병원", "byeongwon"], ["공원", "gongwon"], ["시장", "sijang"]];
@@ -1153,10 +1179,10 @@
   let searchOpen = false, upBeforeSearch = false;
   function drawFindBtn() {
     const b = document.getElementById("findBtn");
-    b.hidden = !FIND_CATS.includes(cat);
+    b.hidden = mapNote || !FIND_CATS.includes(cat);
     b.setAttribute("aria-expanded", String(searchOpen));
     b.setAttribute("aria-label", t("search_ph"));
-    document.getElementById("findRow").hidden = !searchOpen;
+    document.getElementById("findRow").hidden = !(searchOpen || mapNote);
   }
   function openSearch() {
     searchOpen = true;
@@ -1407,9 +1433,11 @@
       ${p.cat.id === "museum" ? `<div id="museumBox" class="museum-box" hidden></div>` : ""}
       <div class="btns">
         ${showCall ? `<a class="btn primary wide" href="tel:${esc(OSM_CATS.includes(p.cat.id) ? tel.replace(/^0/, "+82").replace(/-/g, "") : tel)}">📞 ${esc(t("call"))}</a>` : ""}
-        <a class="btn two" href="${naver}" target="_blank" rel="noopener"><span>🔎 Naver Map</span><small>${esc(t("find_addr"))}</small></a>
-        <a class="btn two" href="${kakao}" target="_blank" rel="noopener"><span>🧭 Kakao Map</span><small>${esc(t(byAddr ? "find_addr" : "directions"))}</small></a>
+        <a class="btn two" href="${kakao}" target="_blank" rel="noopener"><span>🧭 ${esc(t(byAddr ? "find_addr" : "directions"))}</span><small>Kakao Map</small></a>
         <button class="btn" type="button" id="btnDriver">🚕 ${esc(t("show_driver"))}</button>
+        <button class="btn wide" type="button" id="btnMore" aria-expanded="false">${esc(t("more"))} ▾</button>
+        <div class="btns more-btns" id="moreBtns" hidden>
+        <a class="btn two" href="${naver}" target="_blank" rel="noopener"><span>🔎 Naver Map</span><small>${esc(t("find_addr"))}</small></a>
         <button class="btn" type="button" id="btnCopy">📋 ${esc(t("copy_ko"))}</button>
         <button class="btn" type="button" id="btnSave">${isSaved(p) ? "★ " + esc(t("saved")) : "☆ " + esc(t("save"))}</button>
         <a class="btn" href="${google}" target="_blank" rel="noopener">🧭 Google Maps</a>
@@ -1421,14 +1449,21 @@
         ${needTr ? `<a class="btn" href="${trLink(trText)}" target="_blank" rel="noopener">🌐 ${esc(t("translate"))}</a>` : ""}
         ${x.url && /^https?:/.test(x.url) ? `<a class="btn" href="${esc(x.url)}" target="_blank" rel="noopener">🔗 ${esc(t("website"))}</a>` : ""}
         ${p.cat.id === "stay" && agoda && x.t !== "homestay" ? `<div class="row aff-note">${esc(t("aff_note"))}</div>` : ""}
-        <button class="btn wide" type="button" id="btnClose">${esc(t("close"))}</button>
+        </div>
       </div></div>`;
     fitCard(); // 창을 띄우기 전에 높이를 정한다(띄운 뒤 줄이면 뒤 지도가 회색으로 남는 일이 있음)
     document.getElementById("detail").hidden = false;
     showPicked(p);
     if (p.cat.id === "toilet") drawToilet(p);
     if (p.cat.id === "museum") drawMuseum(p);
-    document.getElementById("btnClose").onclick = document.getElementById("btnX").onclick = closeDetail;
+    document.getElementById("btnX").onclick = closeDetail;
+    document.getElementById("btnMore").onclick = (ev) => {
+      const b = document.getElementById("moreBtns");
+      b.hidden = !b.hidden;
+      ev.currentTarget.setAttribute("aria-expanded", String(!b.hidden));
+      ev.currentTarget.textContent = t("more") + (b.hidden ? " ▾" : " ▴");
+      if (!b.hidden) b.scrollIntoView({ block: "nearest" });
+    };
     document.getElementById("btnDriver").onclick = () => openDriver(p);
     document.getElementById("btnSave").onclick = (ev) => { toggleSaved(p); ev.currentTarget.textContent = isSaved(p) ? "★ " + t("saved") : "☆ " + t("save"); };
     const rc = document.getElementById("btnRoomCard"); // 12/20 사장님: 말이 안 통하는 숙소 직원에게 보여줄 카드
@@ -1678,7 +1713,7 @@
   function fitCard() {
     const top = document.getElementById("map").getBoundingClientRect().top, side = innerHeight < 500 && innerWidth >= 600; // 옆으로 눕힌 휴대폰은 창이 오른쪽에 뜸
     const wide = innerWidth >= 1080; // PC: 목록 옆(지도 오른쪽 아래)에 떠서 왼쪽 지도가 보임
-    document.getElementById("detailCard").style.maxHeight = map.blank || side ? "" : Math.max(240, wide ? innerHeight - top - 32 : Math.min(innerHeight * 0.85, innerHeight - top - 170)) + "px"; // 지도가 170px은 보이게
+    document.getElementById("detailCard").style.maxHeight = map.blank || mapNote || side ? "" : Math.max(240, wide ? innerHeight - top - 32 : Math.min(innerHeight * 0.85, innerHeight - top - 170)) + "px"; // 지도가 170px은 보이게
   }
   addEventListener("resize", () => { if (detailOpen()) fitCard(); });
   // 상세를 열기 전에 보던 자리. 닫으면 되돌린다(12/29 점검: 가까운 곳이 목록에서 빠짐). 그 사이 손으로 지도를 움직였으면 그대로 둠
