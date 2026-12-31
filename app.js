@@ -582,7 +582,7 @@
       if (/구청(지하철)?역/.test(ko)) v = v.replace(/gucheong ?(jihacheor)?(yeok| Station)/i, "-gu Office Station");
       if (ko.includes("고속터미널역")) v = v.replace(/gosokteomineol ?(yeok| Station)/i, "Express Bus Terminal Station");
       if (ko.includes("동대문역사문화공원역")) v = v.replace(/dongdaemunyeoksamunhwagongwon ?(yeok| Station)/i, "Dongdaemun History & Culture Park Station");
-      if (ko.includes("화장실")) v = v.replace(/\s*gongjunghwajangsil/i, " Public Toilet").replace(/\s*hwajangsil/i, " Toilet");
+      if (ko.includes("화장실")) v = v.replace(/\s*gongjunghwajangsil/i, " Public Toilet").replace(/\s*hwajangsil/i, " Toilet").replace(/Toilet( Toilet)+/, "Toilet"); // '공중화장실화장실'
       v = v.trim();
       r[3] = v.charAt(0).toUpperCase() + v.slice(1);
     }
@@ -811,8 +811,9 @@
   }
   // 진료 과목으로도 찾기(12/31 손님 점검: 'dentist'가 0곳). 화면 말·영어의 과목 이름과 사람들이 흔히 쓰는 말
   const DEPT_WORDS = {
-    "치과": "dentist dental teeth tooth 歯医者 歯科 牙医 牙醫 dentiste dentista zahnarzt стоматолог зубной", "피부과": "dermatologist skin 皮膚 皮肤 dermatologue dermatólogo hautarzt дерматолог кожный",
-    "내과": "internist internal stomach fever 内科 內科", "이비인후과": "ent ear nose throat 耳鼻", "안과": "eye ophthalmologist 目医者", "산부인과": "gynecologist obgyn gynecology 婦人科",
+    "치과": "dentist dental teeth tooth はいしゃ しか 歯医者 歯科 牙医 牙醫 dentiste dentista zahnarzt стоматолог зубной", "피부과": "dermatologist skin ひふか 皮膚科 皮膚 皮肤 dermatologue dermatólogo hautarzt дерматолог кожный",
+    "내과": "internist internal stomach fever ないか 内科 內科", "이비인후과": "ent ear nose throat 耳鼻科 耳鼻 じびか",
+    "성형외과": "plastic cosmetic 美容外科 美容整形", "안과": "eye ophthalmologist 目医者 がんか", "산부인과": "gynecologist obgyn gynecology 婦人科",
     "소아청소년과": "pediatrician children child kids 小児 儿科 兒科", "정형외과": "orthopedist orthopedic bone 整形 骨科", "정신건강의학과": "psychiatrist mental 精神", "비뇨의학과": "urologist urology 泌尿",
     "가정의학과": "family", "한의": "acupuncture oriental korean medicine 韓方 韩医 韓醫",
   };
@@ -822,12 +823,14 @@
     const key = lang + "|" + q;
     if (deptQueryCache[key] !== undefined) return deptQueryCache[key];
     const latin = /^[a-zа-я]+$/.test(q);
+    if (latin && /.{3}doctors?$/.test(q)) return (deptQueryCache[key] = deptQuery(q.replace(/doctors?$/, ""))); // eye doctor, skin doctor
     let found = [];
     if (q.length >= (latin ? 3 : 2)) {
       const named = (k) => [k, DEPT[k][0], DEPT[k][DEPT_ORDER.indexOf(lang)]].some((v) => v && (q.length === 3 && latin ? norm(v.split(" ")[0]) === q : norm(v).startsWith(q)));
       const said = (w) => w.split(" ").map(norm).some((v) => (latin ? v === q || (q.length >= 4 && v.startsWith(q)) : v.includes(q)));
       found = [...new Set(Object.keys(DEPT).filter(named).concat(Object.keys(DEPT_WORDS).filter((k) => said(DEPT_WORDS[k]))))];
     }
+    if (!found.length && latin && q.length >= 4 && q.endsWith("s")) return (deptQueryCache[key] = deptQuery(q.slice(0, -1))); // dentists
     return (deptQueryCache[key] = found.length ? new Set(found) : null);
   }
   function rowDepts(r) {
