@@ -1335,7 +1335,10 @@
       let sub = [typeLabel(p), lang === "ko" ? p.a : noBankAtm(p) || isRoman(p) ? "" : p.n].filter((v) => v && String(v).trim()).join(" · ");
       let depts = "";
       if (cat === "medical" && p.x.d && p.x.d.length) {
-        const names = [...new Set(p.x.d.map((d) => (typeof d === "number" ? (meta.depts || [])[d] : d)).filter(Boolean).map(dept))];
+        const raw = p.x.d.map((d) => (typeof d === "number" ? (meta.depts || [])[d] : d)).filter(Boolean);
+        // 과목을 골랐으면 그 과목을 줄 맨 앞에(잘려도 왜 나왔는지 보이게)
+        if (specOn()) { const re = SPECS.find((x) => x[0] === spec)[2]; raw.sort((a, b) => re.test(normDept(b)) - re.test(normDept(a))); }
+        const names = [...new Set(raw.map(dept))];
         depts = names.slice(0, 5).join(", ") + (names.length > 5 ? " +" + (names.length - 5) : "");
       }
       let badge = "";
@@ -1468,11 +1471,18 @@
   }
   document.getElementById("findBtn").addEventListener("click", () => { if (!closeSearch()) openSearch(); });
   // 머리줄이 좁은 화면·긴 말에서 넘치면: 글자를 줄이고, 그래도 넘치면 분류 이름(위 단추에 이미 있음)을 숨긴다
+  // 과목 단추까지 있는 병원은 숨기지 않고 두 줄(이름·곳 수 / 단추)로 나눈다
   function fitHead() {
     const h = document.getElementById("sheetHead"), n = document.getElementById("nearbyCount");
-    h.classList.remove("tight", "tighter");
+    h.classList.remove("tight", "tighter", "two");
     const over = () => h.scrollWidth > h.clientWidth + 1 || n.scrollWidth > n.clientWidth + 1;
-    if (over()) h.classList.add("tight");
+    if (!over()) return;
+    if (!document.getElementById("specBtn").hidden) {
+      h.classList.add("two");
+      if (over()) h.classList.add("tight");
+      return;
+    }
+    h.classList.add("tight");
     if (over()) h.classList.add("tighter");
   }
   addEventListener("resize", () => fitHead());

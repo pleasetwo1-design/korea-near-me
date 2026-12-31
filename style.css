@@ -535,7 +535,17 @@ body.map-off .hint { position: static; transform: none; max-width: 92%; border-r
 .spec-btn.on { background: #3f2fa8; border-color: #3f2fa8; color: #fff; }
 .spec-btn[hidden] { display: none; }
 .sheet-head.tight .spec-btn { padding: 0 7px; font-size: 11.5px; }
-.sheet-head.tight:has(.spec-btn:not([hidden])) span { display: none; }  /* 좁으면 곳 수부터 빼고 제목은 남김 */
+.sheet-head.two { flex-wrap: wrap; row-gap: 2px; padding-top: 10px; }
+.sheet-head.two::after { content: ""; order: 1; flex-basis: 100%; }
+.sheet-head.two button { order: 2; }
+.sheet-head.two .spec-btn { margin-left: 0; }
+.sheet-head.two .list-toggle { margin-left: auto; }
+.sheet-head.two .open-btn, .sheet-head.two .list-toggle, .sheet-head.two .spec-btn { padding: 0 8px; font-size: 12px; }
 #specList h2 { margin: 0; font-size: 18px; }
 .spec-grid button { justify-content: center; min-height: 76px; text-align: center; overflow-wrap: anywhere; }
 .spec-grid button[aria-pressed="true"] { background: #3f2fa8; border-color: #3f2fa8; color: #fff; }
+@media (max-width: 340px) {
+  .sheet-head.two { column-gap: 4px; }
+  .sheet-head.two .open-btn, .sheet-head.two .list-toggle, .sheet-head.two .spec-btn { padding: 0 6px; font-size: 11px; }
+  .spec-grid button { padding-left: 2px; padding-right: 2px; font-size: 12px; }
+}
