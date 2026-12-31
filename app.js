@@ -99,6 +99,7 @@
   // mapState: wait(기다리는 중) → ok(지도 준비됨) / fail(못 받음, 늦게라도 오면 ok)
   const MAP_JS = "https://cdn.jsdelivr.net/npm/maplibre-gl@4.7.1/dist/maplibre-gl.js";
   const MAP_STYLE = "https://tiles.openfreemap.org/styles/liberty";
+  const MAP_CREDIT = '<a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a> <a href="https://www.openmaptiles.org/" target="_blank" rel="noopener">&copy; OpenMapTiles</a> Data from <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
   let mapState = "wait";
   // 지도 프로그램이 오기 전이나 못 왔을 때 대신 쓰는 것: 가운데 위치만 기억한다
   function blankMap(lat, lng) {
@@ -121,8 +122,15 @@
       });
     } catch (e) { mapFail(); return; } // 지도를 못 그리는 기기(WebGL 없음)
     map = m;
-    // 출처는 오른쪽 위 작은 ⓘ 버튼으로 접어 둔다(내 위치 버튼과 겹치지 않게). 문구는 지도 스타일이 주는 그대로.
-    m.addControl(new maplibregl.AttributionControl({ compact: true }), "top-right");
+    // 출처는 오른쪽 위 작은 ⓘ 버튼으로 접어 둔다(내 위치 버튼과 겹치지 않게).
+    // 문구는 여기 적은 것만 넣는다: 지도 서버가 주는 글을 화면에 그대로 넣으면 그 서버가 뚫렸을 때 스크립트가 실행될 수 있음(CVE-2026-85061, 4.7.1)
+    const credit = new maplibregl.AttributionControl({ compact: true });
+    credit._updateAttributions = function () {
+      if (this._innerContainer.innerHTML !== MAP_CREDIT) this._innerContainer.innerHTML = MAP_CREDIT;
+      this._container.classList.remove("maplibregl-attrib-empty");
+      this._updateCompact();
+    };
+    m.addControl(credit, "top-right");
     m.once("load", () => setTimeout(() => { const a = document.querySelector(".maplibregl-ctrl-attrib"); if (a) { a.classList.remove("maplibregl-compact-show"); a.removeAttribute("open"); } }, 5000)); // 출처를 5초 보인 뒤 접음(법무 12/27)
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-left");
     m.on("moveend", (e) => {
