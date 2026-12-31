@@ -811,11 +811,19 @@
   }
   // 진료 과목으로도 찾기(12/31 손님 점검: 'dentist'가 0곳). 화면 말·영어의 과목 이름과 사람들이 흔히 쓰는 말
   const DEPT_WORDS = {
-    "치과": "dentist dental teeth tooth はいしゃ しか 歯医者 歯科 牙医 牙醫 dentiste dentista zahnarzt стоматолог зубной", "피부과": "dermatologist skin ひふか 皮膚科 皮膚 皮肤 dermatologue dermatólogo hautarzt дерматолог кожный",
-    "내과": "internist internal stomach fever ないか 内科 內科", "이비인후과": "ent ear nose throat 耳鼻科 耳鼻 じびか",
-    "성형외과": "plastic cosmetic 美容外科 美容整形", "안과": "eye ophthalmologist 目医者 がんか", "산부인과": "gynecologist obgyn gynecology 婦人科",
-    "소아청소년과": "pediatrician children child kids 小児 儿科 兒科", "정형외과": "orthopedist orthopedic bone 整形 骨科", "정신건강의학과": "psychiatrist mental 精神", "비뇨의학과": "urologist urology 泌尿",
-    "가정의학과": "family", "한의": "acupuncture oriental korean medicine 韓方 韩医 韓醫",
+    "치과": "dentist dental teeth tooth toothache dentiste dent dentista dente diente muelas zahnarzt zahn стоматолог зубной зуб 歯医者 はいしゃ 歯科 牙医 牙醫 牙科 看牙 牙痛",
+    "피부과": "dermatologist derma skin dermatologue dermato peau dermatólogo piel dermatologista pele hautarzt haut дерматолог кожный 皮膚科 ひふか 皮肤科 皮肤 皮膚",
+    "내과": "internist internal stomach fever généraliste internista clínico hausarzt терапевт ないか 内科 內科",
+    "이비인후과": "ent ear nose throat orl oreille otorrino garganta hno ohrenarzt лор отоларинголог 耳鼻科 耳鼻 じびか 耳鼻喉",
+    "안과": "eye ophthalmologist optician ophtalmo yeux oculista oftalmólogo oftalmologista ojos olhos augenarzt augen окулист офтальмолог глазной 目医者 がんか 眼科",
+    "산부인과": "gynecologist gynaecologist gyno obgyn gynecology gynéco gynécologue ginecólogo ginecologista frauenarzt гинеколог 婦人科 さんふじんか 妇科 婦科",
+    "소아청소년과": "pediatrician paediatrician children child kids pédiatre pediatra kinderarzt педиатр детский しょうにか 小児 儿科 兒科",
+    "정형외과": "orthopedist orthopaedic orthopedic bone orthopédiste traumatólogo ortopedista orthopäde ортопед травматолог せいけいげか 骨科",
+    "성형외과": "plastic cosmetic esthétique estética schönheitschirurg пластический 美容外科 美容整形 整容",
+    "정신건강의학과": "psychiatrist psychiatry mental psychiatre psiquiatra psychiater психиатр 心療内科 せいしんか 精神 身心科",
+    "비뇨의학과": "urologist urology urologue urólogo urologista urologe уролог ひにょうきか 泌尿",
+    "가정의학과": "family",
+    "한의": "acupuncture oriental 韓方 韩医 韓醫 中医 中醫",
   };
   // 찾는 말이 과목 이름(화면 말·영어)이나 흔히 쓰는 말이면 그 과목들. 'internal medicine'이 '한방내과'에 걸리지 않게 이름 앞머리로 맞춤
   const deptQueryCache = {};
@@ -827,8 +835,10 @@
     let found = [];
     if (q.length >= (latin ? 3 : 2)) {
       const named = (k) => [k, DEPT[k][0], DEPT[k][DEPT_ORDER.indexOf(lang)]].some((v) => v && (q.length === 3 && latin ? norm(v.split(" ")[0]) === q : norm(v).startsWith(q)));
-      const said = (w) => w.split(" ").map(norm).some((v) => (latin ? v === q || (q.length >= 4 && v.startsWith(q)) : v.includes(q)));
-      found = [...new Set(Object.keys(DEPT).filter(named).concat(Object.keys(DEPT_WORDS).filter((k) => said(DEPT_WORDS[k]))))];
+      const said = (w) => w.split(" ").map(norm).some((v) => (latin ? v === q || (q.length >= 4 && v.startsWith(q)) : v.startsWith(q))); // 心療内科가 内科에 걸리지 않게 앞머리로
+      // 흔히 쓰는 말에 있으면 그 과목만, 없으면 과목 이름 앞머리로('терапевт'가 치과 이름에 걸리지 않게)
+      found = Object.keys(DEPT_WORDS).filter((k) => said(DEPT_WORDS[k]));
+      if (!found.length) found = Object.keys(DEPT).filter(named);
     }
     if (!found.length && latin && q.length >= 4 && q.endsWith("s")) return (deptQueryCache[key] = deptQuery(q.slice(0, -1))); // dentists
     return (deptQueryCache[key] = found.length ? new Set(found) : null);
