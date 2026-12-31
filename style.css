@@ -522,6 +522,7 @@ body.map-off .mapbox { flex: none; display: flex; flex-direction: column; align-
 body.map-off #map, body.map-off #listToggle { display: none; }
 body.map-off .map-note { position: static; transform: none; order: 1; }
 body.map-off .locate { position: static; order: 2; }
+body.map-off .hint { position: static; transform: none; max-width: 92%; border-radius: 14px; } /* 위치 안내와 지도 안내가 겹치던 것(12/31 손님 점검) */
 @media (max-width: 899px) { body.map-off .sheet { flex: 1 1 auto; max-height: none; } }
 @media (min-width: 900px) {
   body.map-off { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto auto minmax(0, 1fr); }
