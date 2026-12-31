@@ -641,13 +641,36 @@
     }
     return rows;
   }
+  // 지하철역 화장실: 역 이름을 서울교통공사 다국어 역명표대로(영어·일본어·중국어). 다른 도시에 같은 이름의 역이 있어
+  // 서울교통공사 전화가 적힌 곳이나 서울 주소만, 이름이 '○○역 (n호선) (화장실)'뿐일 때만 바꾼다
+  let stationNames = null;
+  function stationRow(r, names) {
+    const ko = String(r[2]), metro = /^02-6(110|311)/.test(r[5] || "");
+    if (!metro && !String(r[4]).startsWith("서울")) return;
+    const m = ko.replace(/\([^()]*\)|\s/g, "").match(/^(?:지하철|한국철도공사)?(?:(\d)호선)?(.+?)역(?:(\d)호선)?((?:공중|개방)?화장실)?$/);
+    const n = m && names[m[2]];
+    if (!n) return;
+    const line = m[1] || m[3], wc = !!m[4];
+    r[6] = Object.assign({}, r[6], { sn: 1, nm: {
+      ja: n[1] + "駅" + (line ? " " + line + "号線" : "") + (wc ? " 公衆トイレ" : ""),
+      "zh-Hans": n[2] + "站" + (line ? " " + line + "号线" : "") + (wc ? " 公共厕所" : ""),
+      "zh-Hant": n[3] + "站" + (line ? " " + line + "號線" : "") + (wc ? " 公共廁所" : ""),
+      alt: r[3], // 검색용: 소리 나는 대로 적은 예전 이름도 찾아지게
+    } });
+    r[3] = n[0] + " Station" + (line ? " Line " + line : "") + (wc ? " Public Toilet" : "");
+  }
+  function addStationNames(rows) {
+    if (!stationNames) stationNames = fetch("data/names/stations.json").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+      .catch(() => { stationNames = null; return {}; });
+    return stationNames.then((v) => { for (const r of rows) stationRow(r, v); return rows; });
+  }
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
       tileCache[id] = getJson("data/" + id + ".json", undefined, [])
-        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : layer === "stay" ? dedupeStay(rows) : layer === "pharmacy" ? pharmacyNames(rows) : layer === "medical" ? medicalNames(rows) : layer === "toilet" ? toiletNames(rows) : rows))
-        // 박물관 영문 이름만 못 받았으면 이 칸은 기억하지 않고 다음에 다시 받는다
-        .then((rows) => { if (layer === "museum" && !museumNames) delete tileCache[id]; else tileCache[id] = rows; return rows; }, () => { netFail++; delete tileCache[id]; return []; });
+        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : layer === "stay" ? dedupeStay(rows) : layer === "pharmacy" ? pharmacyNames(rows) : layer === "medical" ? medicalNames(rows) : layer === "toilet" ? addStationNames(toiletNames(rows)) : rows))
+        // 박물관 영문 이름·역 이름만 못 받았으면 이 칸은 기억하지 않고 다음에 다시 받는다
+        .then((rows) => { if ((layer === "museum" && !museumNames) || (layer === "toilet" && !stationNames)) delete tileCache[id]; else tileCache[id] = rows; return rows; }, () => { netFail++; delete tileCache[id]; return []; });
     }
     return Promise.resolve(tileCache[id]);
   }
@@ -673,8 +696,14 @@
   }, []);
   function loadEvents() {
     if (!events) {
-      events = getJson("data/events.json", { cache: "no-cache" }, { items: [] })
-        .then((d) => (events = oneEach((d.items || []).filter(forVisitor))), () => { netFail++; events = null; return []; });
+      // 축제 영문 이름(한국관광공사, 날짜·위치가 모두 맞은 것만). 못 받아도 축제는 한글 이름으로 보인다
+      const names = fetch("data/names/events.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      events = Promise.all([getJson("data/events.json", { cache: "no-cache" }, { items: [] }), names])
+        .then(([d, en]) => (events = oneEach((d.items || []).filter(forVisitor)).map((r) => {
+          const off = en[r[2] + "|" + r[6].s + "|" + r[6].e];
+          if (off) r[6] = Object.assign({}, r[6], { nm: { off } });
+          return r;
+        })), () => { netFail++; events = null; return []; });
     }
     return Promise.resolve(events);
   }
@@ -868,7 +897,7 @@
     const nm = r[6] && r[6].nm;
     if (nm && Object.values(nm).some((v) => norm(v).includes(q))) return true;
     // 소리 맞춤은 고유 이름에만: 'Gimgihong Dental'의 'hong de'가 hongdae에 걸리지 않게
-    return !!fq && fold(norm(String(r[3] || "").replace(/(^|\s)(Orthodontic|Prosthodontic|Periodontic|Conservative|Pediatric|Dental|Korean Medicine|Internal Medicine|Nursing|Dermatology|Clinic|Hospital|Pharmacy)\b.*$/, ""))).includes(fq);
+    return !!fq && fold(norm(((nm && nm.alt ? nm.alt + " " : "") + (r[3] || "")).replace(/(^|\s)(Orthodontic|Prosthodontic|Periodontic|Conservative|Pediatric|Dental|Korean Medicine|Internal Medicine|Nursing|Dermatology|Clinic|Hospital|Pharmacy)\b.*$/, ""))).includes(fq);
   }
   // 진료 과목으로도 찾기(12/31 손님 점검: 'dentist'가 0곳). 화면 말·영어의 과목 이름과 사람들이 흔히 쓰는 말
   const DEPT_WORDS = {
@@ -1192,7 +1221,8 @@
   }
   function title(p) {
     if (noBankAtm(p)) return t("atm_unknown");
-    if (lang === "ko" || p.cat.id === "events") return p.n;
+    if (lang === "ko") return p.n;
+    if (p.cat.id === "events") return (p.x && p.x.nm && p.x.nm.off) || p.n;
     const nm = p.x && p.x.nm;
     if (nm) {
       const z = lang === "zh-CN" ? nm["zh-Hans"] || nm.zh : lang === "zh-TW" ? nm["zh-Hant"] || nm.zh : lang === "en" ? nm.off || nm.en : nm[lang];
@@ -1230,7 +1260,7 @@
     if (p.cat.id === "police") { const v = policeRoman(p.r); if (v) return v; }
     return ROMAN_KIND.reduce((r, [ko, en]) => (p.n.includes(ko) && !(ko === "의원" && p.n.includes("한의원")) ? r.replace(new RegExp("([a-z]{3,})(" + en + ")(?![a-z])", "gi"), "$1 $2") : r), p.r);
   }
-  const isRoman = (p) => lang !== "ko" && cat !== "events" && !!p.r && p.r !== p.n && title(p) === romanTitle(p);
+  const isRoman = (p) => lang !== "ko" && cat !== "events" && !!p.r && p.r !== p.n && (title(p) === romanTitle(p) || !!(p.x && p.x.sn));
   const koLine = (p) => (isRoman(p) ? `<div class="li-ko" lang="ko">${esc(p.n)}</div>` : "");
   // 박물관 쉬는 날: 자주 나오는 말만 바꾼다. 모르는 말이 하나라도 있으면 원문 그대로,
   // 괄호 속 예외 설명이 있으면 바꾼 글 아래에 원문도 보여 준다

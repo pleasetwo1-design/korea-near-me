@@ -8,4 +8,8 @@ Station names and locations were extracted from Overture Maps Foundation data (o
 
 data/toilet is based on public data from the Ministry of the Interior and Safety, Republic of Korea. We moved some toilet locations to the matching station location from OpenStreetMap. The method is in scripts/fix_toilets.py.
 
+data/names/stations.json is based on "서울교통공사_역명다국어표기" (file of 2026-09-03) by Seoul Metro (서울교통공사), from data.go.kr (https://www.data.go.kr/data/15044232/fileData.do), Korea Open Government License (KOGL) Type 1: source indication. We removed the secondary names in brackets, corrected a few characters and converted the Simplified Chinese names to Traditional Chinese characters. The method is in scripts/build_station_names.py.
+
+data/names/events.json contains English festival names from the English tourism information service of the Korea Tourism Organization (한국관광공사), from data.go.kr (https://www.data.go.kr/data/15101753/openapi.do). The method is in scripts/build_event_names.py.
+
 Other data files are not covered by this notice.
