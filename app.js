@@ -681,7 +681,7 @@
   // 박물관의 관광공사 공식 영문 이름(있는 곳만). 목록·지도 핀·검색에 함께 쓴다
   let museumNames = null;
   function addMuseumNames(rows) {
-    if (!museumNames) museumNames = fetch("data/museum_text/names.json").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    if (!museumNames) museumNames = fetch("data/museum_text/names.json", limit({})).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .catch(() => { museumNames = null; return {}; });
     return museumNames.then((v) => rows.map((r) => {
       const off = v[r[2] + "|" + +r[0] + "|" + +r[1]];
@@ -1011,7 +1011,7 @@
     el.hidden = true;
     if (cat !== "atm") return;
     // 못 받은 것은 기억하지 않는다(다음에 ATM을 열면 다시 받음)
-    if (!usd) usd = fetch("data/usd.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).catch(() => { usd = null; return null; });
+    if (!usd) usd = fetch("data/usd.json", limit({ cache: "no-cache" })).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).catch(() => { usd = null; return null; });
     usd.then((u) => {
       if (cat !== "atm" || !u || !(u.krw > 0) || !(Date.now() - Date.parse(u.date) < 8 * 864e5)) return;
       el.textContent = "💵 " + t("usd_rate").replace("{r}", Math.round(u.krw).toLocaleString("en-US")).replace("{d}", u.date) + " ";
@@ -1030,6 +1030,7 @@
   let drawnCat = "", waitShow = 0;
   function showWaiting() {
     shown = [];
+    drawnCat = cat; // '불러오는 중'인 채 앞 종류로 돌아가도 제목이 바뀌게
     document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
     document.getElementById("nearbyCount").textContent = "";
     document.getElementById("stayBox").hidden = true;
@@ -1115,7 +1116,8 @@
     let near = openFirst(onlyOpen(all));
     // 지도 안에 한 곳도 없으면 가까운 구역의 곳을 보여 준다(12/29 점검 7). 문 연 곳 단추 때문에 빈 것은 그대로 둠
     nearby = false;
-    if (!all.length && cat !== "events" && mapState === "ok" && keep !== true) {
+    // 방금 받기가 실패했으면 가까운 곳을 또 받느라 기다리지 않고 바로 '연결 안 됨'
+    if (!all.length && cat !== "events" && mapState === "ok" && keep !== true && netFail === netSeen) {
       const c0 = map.getCenter();
       let more = await rowsNear(layer, [c0.lat, c0.lng]);
       if (my !== seq) return;
@@ -2006,7 +2008,7 @@
   // 영·일·중(간체)만 있음. 다른 말은 영어를 보여 준다. 설명 화면을 열 때만 불러온다
   const museumText = {};
   function loadMuseum(l) {
-    if (!museumText[l]) museumText[l] = fetch("data/museum_text/" + l + ".json").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    if (!museumText[l]) museumText[l] = fetch("data/museum_text/" + l + ".json", limit({})).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .then((v) => new Map(Object.entries(v).map(([k, e]) => { const [n, a, o] = k.split("|"); return [n + "|" + +a + "|" + +o, e]; })))
       .catch(() => { delete museumText[l]; return new Map(); });
     return museumText[l];
@@ -2293,7 +2295,7 @@
   function loadMeta() {
     if (meta || metaBusy) return;
     metaBusy = true;
-    fetch("data/meta.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((m) => {
+    fetch("data/meta.json", limit({ cache: "no-cache" })).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((m) => {
       meta = m; metaBusy = false; metaFailed = false; netTry = 0;
       clearTimeout(netTimer);
       renderText();
