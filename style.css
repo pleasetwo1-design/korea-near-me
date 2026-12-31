@@ -549,3 +549,6 @@ body.map-off .hint { position: static; transform: none; max-width: 92%; border-r
   .sheet-head.two .open-btn, .sheet-head.two .list-toggle, .sheet-head.two .spec-btn { padding: 0 6px; font-size: 11px; }
   .spec-grid button { padding-left: 2px; padding-right: 2px; font-size: 12px; }
 }
+/* 일본어·중국어는 낱말 사이가 없어 keep-all이면 택시·부탁 카드의 글이 화면 밖으로 밀린다 */
+html:lang(ja) .driver-box, html:lang(zh) .driver-box, html:lang(ja) .map-note, html:lang(zh) .map-note { word-break: normal; line-break: strict; }
+.driver-box .note { word-break: keep-all; }
