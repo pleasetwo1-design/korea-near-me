@@ -168,6 +168,7 @@
     mapNote = on;
     document.body.classList.toggle("map-off", on); // 빈 지도는 접고 검색과 목록을 위로
     drawFindBtn();
+    if (!on && !searchOpen) closeSearch(); // 지도가 다시 뜨면 숨는 검색 칸의 검색어가 목록을 거르지 않게
     const b = document.getElementById("mapNote");
     b.hidden = !on;
     if (!on) return;
@@ -536,11 +537,62 @@
     for (const r of rows) if (r[3] && !/Pharmacy/.test(r[3])) r[3] = pharmacyName(String(r[2]).trim(), r[3]);
     return rows;
   }
+  // 병원 영어 이름(12/31 손님 점검): 끝의 종류 말은 영어로, 앞의 이름은 로마자 그대로(영어에서 온 말만 영어). 모양이 안 맞으면 손대지 않음
+  const KINDS = [["정형외과", "jeonghyeongoegwa", "Orthopedic"], ["성형외과", "seonghyeongoegwa", "Plastic Surgery"], ["신경외과", "singyeongoegwa", "Neurosurgery"], ["흉부외과", "hyungbuoegwa", "Chest Surgery"], ["항문외과", "hangmunoegwa", "Colorectal"],
+    ["이비인후과", "ibiinhugwa", "ENT"], ["소아청소년과", "soacheongsonyeongwa", "Pediatric"], ["소아과", "soagwa", "Pediatric"], ["정신건강의학과", "jeongsingeonganguihakgwa", "Psychiatry"], ["마취통증의학과", "machwitongjeunguihakgwa", "Pain"], ["재활의학과", "jaehwar?uihakgwa", "Rehabilitation"],
+    ["가정의학과", "gajeonguihakgwa", "Family Medicine"], ["영상의학과", "[yr]?eongsanguihakgwa", "Radiology"], ["비뇨의학과", "binyouihakgwa", "Urology"], ["비뇨기과", "binyogigwa", "Urology"], ["산부인과", "sanbuingwa", "OB-GYN"], ["신경과", "singyeonggwa", "Neurology"], ["피부과", "pibugwa", "Dermatology"], ["내과", "[nl]aegwa", "Internal Medicine"], ["외과", "oegwa", "Surgery"], ["안과", "angwa", "Eye"]];
+  const BASE_KIND = [["치과병원", "Dental Hospital"], ["한방병원", "Korean Medicine Hospital"], ["요양병원", "Nursing Hospital"], ["치과의원", "Dental Clinic"], ["치과", "Dental Clinic"], ["한의원", "Korean Medicine Clinic"], ["보건진료소", "Public Health Clinic"], ["보건지소", "Public Health Branch"], ["보건소", "Public Health Center"], ["의원", "Clinic"], ["병원", "Hospital"]];
+  // 받침에 맞게 끝소리를 돌려놓음(Seour → Seoul, Hangung → Hanguk)
+  const FINAL = { 1: "k", 2: "k", 4: "n", 7: "t", 8: "l", 16: "m", 17: "p", 19: "t", 20: "t", 21: "ng", 22: "t", 23: "t", 24: "k", 25: "t", 26: "p" };
+  function fixFinal(roman, ko) {
+    const c = ko.charCodeAt(ko.length - 1) - 0xac00;
+    if (c < 0 || c > 11171) return roman;
+    const j = c % 28;
+    if (j && !FINAL[j]) return roman;
+    return roman.replace(/[^aeiouwy\s0-9]+$/i, "") + (j ? FINAL[j] : "");
+  }
+  function medicalName(ko, roman) {
+    const name = ko.replace(/\s*\([^)]*\)\s*$/, "").trim();
+    const base = BASE_KIND.find(([k]) => name.endsWith(k));
+    let stemKo = base ? name.slice(0, -base[0].length) : name, stem = roman, label = base ? base[1] : "";
+    stemKo = stemKo.trim(); // "○○ 정형외과 의원"처럼 띄어 쓴 이름
+    const kind = KINDS.find(([k]) => stemKo.endsWith(k));
+    if (kind) {
+      const re = new RegExp("\\s*" + kind[1] + "$", "i");
+      if (!re.test(roman)) return roman;
+      stemKo = stemKo.slice(0, -kind[0].length);
+      stem = fixFinal(roman.replace(re, ""), stemKo.trim());
+      label = !base || base[0] === "의원" ? kind[2] + " Clinic" : base[0] === "병원" ? kind[2] + " Hospital" : "";
+    } else if (!base) return roman;
+    stem = (LOAN[stemKo.replace(/\s+/g, "")] || stem).trim();
+    if (!label || stem.length < 2) return roman;
+    return cap(stem) + " " + label;
+  }
+  function medicalNames(rows) {
+    for (const r of rows) if (r[3]) r[3] = medicalName(String(r[2]).trim(), r[3]);
+    return rows;
+  }
+  // 화장실: 시청·구청역은 지하철에서 쓰는 뜻(City Hall, -gu Office), '화장실'은 Toilet
+  function toiletNames(rows) {
+    for (const r of rows) {
+      const ko = String(r[2]);
+      let v = r[3];
+      if (!v) continue;
+      if (/시청(지하철)?역/.test(ko)) v = v.replace(/\s*sicheong ?(jihacheor)?(yeok| Station)/i, " City Hall Station");
+      if (/구청(지하철)?역/.test(ko)) v = v.replace(/gucheong ?(jihacheor)?(yeok| Station)/i, "-gu Office Station");
+      if (ko.includes("고속터미널역")) v = v.replace(/gosokteomineol ?(yeok| Station)/i, "Express Bus Terminal Station");
+      if (ko.includes("동대문역사문화공원역")) v = v.replace(/dongdaemunyeoksamunhwagongwon ?(yeok| Station)/i, "Dongdaemun History & Culture Park Station");
+      if (ko.includes("화장실")) v = v.replace(/\s*gongjunghwajangsil/i, " Public Toilet").replace(/\s*hwajangsil/i, " Toilet");
+      v = v.trim();
+      r[3] = v.charAt(0).toUpperCase() + v.slice(1);
+    }
+    return rows;
+  }
   function loadTile(layer, key) {
     const id = layer + "/" + key;
     if (!tileCache[id]) {
       tileCache[id] = getJson("data/" + id + ".json", undefined, [])
-        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : layer === "stay" ? dedupeStay(rows) : layer === "pharmacy" ? pharmacyNames(rows) : rows))
+        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : layer === "stay" ? dedupeStay(rows) : layer === "pharmacy" ? pharmacyNames(rows) : layer === "medical" ? medicalNames(rows) : layer === "toilet" ? toiletNames(rows) : rows))
         // 박물관 영문 이름만 못 받았으면 이 칸은 기억하지 않고 다음에 다시 받는다
         .then((rows) => { if (layer === "museum" && !museumNames) delete tileCache[id]; else tileCache[id] = rows; return rows; }, () => { netFail++; delete tileCache[id]; return []; });
     }
@@ -757,8 +809,44 @@
     if (nm && Object.values(nm).some((v) => norm(v).includes(q))) return true;
     return !!fq && fold(norm(r[3])).includes(fq);
   }
+  // 진료 과목으로도 찾기(12/31 손님 점검: 'dentist'가 0곳). 화면 말·영어의 과목 이름과 사람들이 흔히 쓰는 말
+  const DEPT_WORDS = {
+    "치과": "dentist dental teeth tooth 歯医者 歯科 牙医 牙醫 dentiste dentista zahnarzt стоматолог зубной", "피부과": "dermatologist skin 皮膚 皮肤 dermatologue dermatólogo hautarzt дерматолог кожный",
+    "내과": "internist internal stomach fever 内科 內科", "이비인후과": "ent ear nose throat 耳鼻", "안과": "eye ophthalmologist 目医者", "산부인과": "gynecologist obgyn gynecology 婦人科",
+    "소아청소년과": "pediatrician children child kids 小児 儿科 兒科", "정형외과": "orthopedist orthopedic bone 整形 骨科", "정신건강의학과": "psychiatrist mental 精神", "비뇨의학과": "urologist urology 泌尿",
+    "가정의학과": "family", "한의": "acupuncture oriental korean medicine 韓方 韩医 韓醫",
+  };
+  // 찾는 말이 과목 이름(화면 말·영어)이나 흔히 쓰는 말이면 그 과목들. 'internal medicine'이 '한방내과'에 걸리지 않게 이름 앞머리로 맞춤
+  const deptQueryCache = {};
+  function deptQuery(q) {
+    const key = lang + "|" + q;
+    if (deptQueryCache[key] !== undefined) return deptQueryCache[key];
+    const latin = /^[a-zа-я]+$/.test(q);
+    let found = [];
+    if (q.length >= (latin ? 3 : 2)) {
+      const named = (k) => [k, DEPT[k][0], DEPT[k][DEPT_ORDER.indexOf(lang)]].some((v) => v && (q.length === 3 && latin ? norm(v.split(" ")[0]) === q : norm(v).startsWith(q)));
+      const said = (w) => w.split(" ").map(norm).some((v) => (latin ? v === q || (q.length >= 4 && v.startsWith(q)) : v.includes(q)));
+      found = [...new Set(Object.keys(DEPT).filter(named).concat(Object.keys(DEPT_WORDS).filter((k) => said(DEPT_WORDS[k]))))];
+    }
+    return (deptQueryCache[key] = found.length ? new Set(found) : null);
+  }
+  function rowDepts(r) {
+    const x = r[6] || {};
+    const list = (x.d || []).map((d) => normDept(typeof d === "number" ? (meta.depts || [])[d] || "" : d));
+    if (x.t === "dental") list.push("치과");
+    if (x.t === "kmed") list.push("한의");
+    return list;
+  }
+  // 진료 과목으로도 맞는지(병원 화면에서만)
+  const deptHit = (q, r) => {
+    const want = cat === "medical" && deptQuery(q);
+    if (!want) return false;
+    return rowDepts(r).some((k) => want.has(k) || (want.has("한의") && /^한방|침구/.test(k)) || (want.has("치과") && /치과|구강|치주/.test(k)));
+  };
   // 낱말 순서는 상관없이 모든 낱말이 들어 있으면 찾음("lotte hotel" = "HOTEL LOTTE")
-  const hit = (toks, r) => hit1(toks.whole, r, toks.fwhole) || toks.every(([q, fq]) => hit1(q, r, fq));
+  // 'ent'처럼 짧은 과목 말은 이름 속 글자(dental)에 걸리지 않게 과목으로만
+  const nameHit = (q, r, fq) => !(cat === "medical" && q.length <= 3 && /^[a-z]+$/.test(q) && deptQuery(q)) && hit1(q, r, fq);
+  const hit = (toks, r) => nameHit(toks.whole, r, toks.fwhole) || deptHit(toks.whole, r) || toks.every(([q, fq]) => nameHit(q, r, fq) || deptHit(q, r));
   const namesCache = {};
   function loadNames(layer) {
     if (!namesCache[layer]) namesCache[layer] = getJson("data/names/" + layer + ".json", undefined, []).catch(() => { netFail++; delete namesCache[layer]; return []; });
@@ -1203,13 +1291,14 @@
     fitHead();
   }
   function closeSearch() {
-    if (!searchOpen) return false;
+    if (!searchOpen && !query) return false;
+    const wasOpen = searchOpen; // 지도 없는 화면에서는 검색 칸이 늘 떠 있어 '연 적'이 없어도 검색어가 있음
     searchOpen = false;
     const box = document.getElementById("q"), had = query;
     box.value = ""; box.blur(); query = "";
     document.getElementById("qClear").hidden = true;
     drawFindBtn();
-    setListUp(upBeforeSearch);
+    if (wasOpen) setListUp(upBeforeSearch);
     if (had) refresh();
     return true;
   }
