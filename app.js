@@ -552,7 +552,15 @@
     if (j && !FINAL[j]) return roman;
     return roman.replace(/[^aeiouwy\s0-9]+$/i, "") + (j ? FINAL[j] : "");
   }
+  // 손님이 찾을 큰 병원은 알려진 영어 이름으로(띄어쓰기 없앤 한글 이름과 맞춤)
+  const BIG_HOSPITAL = [[/가톨릭.*서울성모병원$/, "Seoul St. Mary's Hospital"], [/가톨릭.*은평성모병원$/, "Eunpyeong St. Mary's Hospital"], [/가톨릭.*여의도성모병원$/, "Yeouido St. Mary's Hospital"],
+    [/가톨릭.*인천성모병원$/, "Incheon St. Mary's Hospital"], [/가톨릭.*부천성모병원$/, "Bucheon St. Mary's Hospital"], [/가톨릭.*의정부성모병원$/, "Uijeongbu St. Mary's Hospital"], [/가톨릭.*성빈센트병원$/, "St. Vincent's Hospital"], [/가톨릭.*국제성모병원$/, "International St. Mary's Hospital"],
+    [/고려대학교.*안암병원\)?$/, "Korea University Anam Hospital"], [/고려대학교.*구로병원\)?$/, "Korea University Guro Hospital"], [/고려대학교.*안산병원\)?$/, "Korea University Ansan Hospital"],
+    [/(^|재단법인아산사회복지재단)서울아산병원$/, "Asan Medical Center"], [/^삼성서울병원$/, "Samsung Medical Center"], [/^서울대학교병원$/, "Seoul National University Hospital"], [/^분당서울대학교병원$/, "Seoul National University Bundang Hospital"],
+    [/^연세대학교의과대학세브란스병원$/, "Severance Hospital"], [/^연세대학교의과대학강남세브란스병원$/, "Gangnam Severance Hospital"], [/^연세대학교원주세브란스기독병원$/, "Wonju Severance Christian Hospital"]];
   function medicalName(ko, roman) {
+    const big = BIG_HOSPITAL.find(([re]) => re.test(ko.replace(/\s/g, "")));
+    if (big) return big[1];
     let name = ko.replace(/\s*\([^)]*\)\s*$/, "").trim();
     // 지점 이름이 붙은 곳: "○○의원 강남점" → "… Clinic, Gangnam branch"
     const br = name.match(/^(.*?(의원|병원))\s*([가-힣A-Za-z0-9]{1,12}?)(본)?점$/);
@@ -570,14 +578,14 @@
     }
     // 앞에 붙은 법인·재단 이름은 영어에서 뺌(한글 이름은 그대로 함께 보임)
     const corp = name.match(/^.*재단(법인)?\s*((부설|부속)\s*)?(?=.{2,}(의원|병원)$)/) || name.match(/^(의료법인|재단법인|사회복지법인|학교법인)\s+(?=\S{2,}(의원|병원)$)/);
-    if (corp) {
+    if (corp && !/^.(안과|외과|내과|치과)(의원|병원)$/.test(name.slice(corp[0].length).trim())) {
       const cut = roman.replace(/^.*jaedan(beobin)?\s*/i, "").replace(/^(buseol|busok)\s*/i, "").replace(/^(uiryo|sahoebokji|hakgyo)beobin\s+/i, "").trim();
       if (cut !== roman && cut.length >= 2) { name = name.slice(corp[0].length).trim(); roman = cap(cut); }
     }
     const base = BASE_KIND.find(([k]) => name.endsWith(k));
     let stemKo = base ? name.slice(0, -base[0].length) : name, stem = roman, label = base ? base[1] : "";
     stemKo = stemKo.trim(); // "○○ 정형외과 의원"처럼 띄어 쓴 이름
-    const dental = base && /^치과/.test(base[0]) ? DENTAL.filter(([k, r]) => stemKo.endsWith(k) && new RegExp(r + "$", "i").test(roman)) : [];
+    const dental = base && (/^치과/.test(base[0]) || /치과(교정|보철|보존)과$/.test(stemKo)) ? DENTAL.filter(([k, r]) => stemKo.endsWith(k) && new RegExp(r + "$", "i").test(roman)) : [];
     const kind = dental.length ? null : KINDS.find(([k]) => stemKo.endsWith(k));
     if (dental.length) {
       let more = true;
@@ -587,6 +595,7 @@
         more = !!d;
         if (d) { used.push(d[2]); stemKo = stemKo.slice(0, -d[0].length).trim(); stem = fixFinal(stem.replace(new RegExp("\\s*" + d[1] + "$", "i"), ""), stemKo); }
       }
+      if (!/^Dental/.test(label)) label = "Dental " + label;
       if (used.length === 1) label = used[0] + " " + label;
     } else if (kind) {
       const re = new RegExp("\\s*" + kind[1] + "$", "i");
@@ -842,7 +851,7 @@
   }
   // 진료 과목으로도 찾기(12/31 손님 점검: 'dentist'가 0곳). 화면 말·영어의 과목 이름과 사람들이 흔히 쓰는 말
   const DEPT_WORDS = {
-    "치과": "dentist dental teeth tooth toothache dentiste dent dentista dente diente muelas zahnarzt zahn стоматолог зубной зуб 歯医者 はいしゃ 歯科 牙医 牙醫 牙科 看牙 牙痛",
+    "치과": "orthodontist orthodontics orthodontic dentist dental teeth tooth toothache dentiste dent dentista dente diente muelas zahnarzt zahn стоматолог зубной зуб 歯医者 はいしゃ 歯科 牙医 牙醫 牙科 看牙 牙痛",
     "피부과": "dermatologist derma skin dermatologue dermato peau dermatólogo piel dermatologista pele hautarzt haut дерматолог кожный 皮膚科 ひふか 皮肤科 皮肤 皮膚",
     "내과": "doctor docteur médecin médico arzt врач 医者 医生 醫生 internist internal stomach fever généraliste internista clínico hausarzt терапевт ないか 内科 內科",
     "이비인후과": "ent ear nose throat orl oreille otorrino garganta hno ohrenarzt лор отоларинголог 耳鼻科 耳鼻 じびか 耳鼻喉",
@@ -853,8 +862,8 @@
     "성형외과": "plastic cosmetic esthétique estética schönheitschirurg пластический 美容外科 美容整形 整容",
     "정신건강의학과": "psychiatrist psychiatry mental psychiatre psiquiatra psychiater психиатр 心療内科 せいしんか 精神 身心科",
     "비뇨의학과": "urologist urology urologue urólogo urologista urologe уролог ひにょうきか 泌尿",
-    "가정의학과": "family doctor docteur médecin médico arzt врач 医者 医生 醫生",
-    "재활의학과": "physicaltherapy physiotherapy physiotherapist rehab rehabilitation kinésithérapie fisioterapia physiotherapie физиотерапия реабилитация リハビリ 理学療法 物理治疗 物理治療 康复 復健",
+    "가정의학과": "family medicodefamilia doctor docteur médecin médico arzt врач 医者 医生 醫生",
+    "재활의학과": "물리치료 physicaltherapy physiotherapy physiotherapist rehab rehabilitation kinésithérapie fisioterapia physiotherapie физиотерапия реабилитация リハビリ 理学療法 物理治疗 物理治療 康复 復健",
     "한의": "acupuncture oriental 韓医院 韓医 韩医院 韓醫院 漢方 韓方 韩医 韓醫 中医 中醫",
   };
   // 찾는 말이 과목 이름(화면 말·영어)이나 흔히 쓰는 말이면 그 과목들. 'internal medicine'이 '한방내과'에 걸리지 않게 이름 앞머리로 맞춤
@@ -886,7 +895,9 @@
   const deptHit = (q, r) => {
     const want = cat === "medical" && deptQuery(q);
     if (!want) return false;
-    return rowDepts(r).some((k) => want.has(k) || (want.has("한의") && /^한방|침구/.test(k)) || (want.has("치과") && /치과|구강|치주/.test(k)));
+    const depts = rowDepts(r);
+    if (want.has("내과") && want.has("가정의학과") && (r[6] || {}).t === "clinic" && depts.includes("성형외과")) return false;
+    return depts.some((k) => want.has(k) || (want.has("한의") && /^한방|침구/.test(k)) || (want.has("치과") && /치과|구강|치주/.test(k)));
   };
   // 낱말 순서는 상관없이 모든 낱말이 들어 있으면 찾음("lotte hotel" = "HOTEL LOTTE")
   // 'ent'처럼 짧은 과목 말은 이름 속 글자(dental)에 걸리지 않게 과목으로만
