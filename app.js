@@ -556,7 +556,7 @@
   const BIG_HOSPITAL = [[/가톨릭.*서울성모병원$/, "Seoul St. Mary's Hospital"], [/가톨릭.*은평성모병원$/, "Eunpyeong St. Mary's Hospital"], [/가톨릭.*여의도성모병원$/, "Yeouido St. Mary's Hospital"],
     [/가톨릭.*인천성모병원$/, "Incheon St. Mary's Hospital"], [/가톨릭.*부천성모병원$/, "Bucheon St. Mary's Hospital"], [/가톨릭.*의정부성모병원$/, "Uijeongbu St. Mary's Hospital"], [/가톨릭.*성빈센트병원$/, "St. Vincent's Hospital"], [/가톨릭.*국제성모병원$/, "International St. Mary's Hospital"],
     [/고려대학교.*안암병원\)?$/, "Korea University Anam Hospital"], [/고려대학교.*구로병원\)?$/, "Korea University Guro Hospital"], [/고려대학교.*안산병원\)?$/, "Korea University Ansan Hospital"],
-    [/(^|재단법인아산사회복지재단)서울아산병원$/, "Asan Medical Center"], [/^삼성서울병원$/, "Samsung Medical Center"], [/^서울대학교병원$/, "Seoul National University Hospital"], [/^분당서울대학교병원$/, "Seoul National University Bundang Hospital"],
+    [/(^|재단법인아산사회복지재단)서울아산병원$/, "Asan Medical Center"], [/^삼성서울병원$/, "Samsung Medical Center"], [/건양의료재단김안과병원$/, "Kim's Eye Hospital"], [/^서울대학교병원$/, "Seoul National University Hospital"], [/^분당서울대학교병원$/, "Seoul National University Bundang Hospital"],
     [/^연세대학교의과대학세브란스병원$/, "Severance Hospital"], [/^연세대학교의과대학강남세브란스병원$/, "Gangnam Severance Hospital"], [/^연세대학교원주세브란스기독병원$/, "Wonju Severance Christian Hospital"]];
   function medicalName(ko, roman) {
     const big = BIG_HOSPITAL.find(([re]) => re.test(ko.replace(/\s/g, "")));
@@ -578,7 +578,7 @@
     }
     // 앞에 붙은 법인·재단 이름은 영어에서 뺌(한글 이름은 그대로 함께 보임)
     const corp = name.match(/^.*재단(법인)?\s*((부설|부속)\s*)?(?=.{2,}(의원|병원)$)/) || name.match(/^(의료법인|재단법인|사회복지법인|학교법인)\s+(?=\S{2,}(의원|병원)$)/);
-    if (corp && !/^.(안과|외과|내과|치과)(의원|병원)$/.test(name.slice(corp[0].length).trim())) {
+    if (corp && (/\s$/.test(corp[0]) || !/^.(안과|외과|내과|치과)(의원|병원)$/.test(name.slice(corp[0].length)))) {
       const cut = roman.replace(/^.*jaedan(beobin)?\s*/i, "").replace(/^(buseol|busok)\s*/i, "").replace(/^(uiryo|sahoebokji|hakgyo)beobin\s+/i, "").trim();
       if (cut !== roman && cut.length >= 2) { name = name.slice(corp[0].length).trim(); roman = cap(cut); }
     }
