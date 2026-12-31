@@ -321,6 +321,7 @@
   function setCat(id) {
     if (!id || id === cat) return false;
     closeSearch();
+    spec = "";
     if (id === "museum" || cat === "museum") openOnly = false; // 박물관은 시간을 모르는 곳이 많아 0곳으로 보임
     cat = id;
     tap("cat:" + cat);
@@ -934,7 +935,7 @@
     q.whole = norm(query); q.fwhole = fz(q.whole);
     let rows = cat === "events" ? await loadEvents() : await rowsAround(layer, 5);
     if (my !== seq) return;
-    let found = rows.filter((r) => hit(q, r));
+    let found = specRows(rows).filter((r) => hit(q, r));
     // 숙소는 전국에서도 찾음(이름만 든 작은 색인 → 누른 곳의 칸만 받아 옴)
     if (layer === "stay" && found.length < PAGE) {
       const seen = new Set(found.map((r) => r[0] + "," + r[1] + r[2]));
@@ -1025,28 +1026,31 @@
       const b = viewBox(0.05);
       const feats = g.filter((r) => inBox(b, r[0], r[1])).map((r) => ({ type: "Feature", geometry: { type: "Point", coordinates: [r[1], r[0]] },
         properties: { count: r[2], label: r[2] >= 1000 ? Math.round(r[2] / 100) / 10 + "k" : String(r[2]) } }));
+      // 과목을 골랐으면 지역별 숫자(전체를 센 것)는 그리지 않고 목록의 곳만 핀으로
       setSrc("places", EMPTY);
-      setSrc("grid", { type: "FeatureCollection", features: feats });
+      setSrc("grid", specOn() ? EMPTY : { type: "FeatureCollection", features: feats });
       // 목록은 지도 가운데 근처 구역만 읽어 가까운 순으로 보여 줌
       const near = await rowsAround(layer, 5);
       if (my !== seq) return;
       const o = origin(), box = viewBox(0);
-      shown = near.filter((r) => inBox(box, r[0], r[1])).filter((r) => !(cat === "stay" && layer === "stay") || ((r[6] || {}).t === "homestay") === stayHome)
+      shown = specRows(near).filter((r) => inBox(box, r[0], r[1])).filter((r) => !(cat === "stay" && layer === "stay") || ((r[6] || {}).t === "homestay") === stayHome)
         .map((r) => place(c, r, o)).sort((a, b) => a.d - b.d);
       shown = openFirst(onlyOpen(shown));
       gridMode = true;
       shown.forEach((p, i) => { p.i = i; });
       listN = PAGE;
+      if (specOn()) drawPlaces();
       syncPick();
       const only = openOnly && hasHours();
       hint(only ? t("open_zoom") : ""); // 지역별 숫자는 문 닫은 곳도 센 것이라 알려 줌
       checkNet();
-      renderList(shown.slice(0, listN), only ? 0 : feats.reduce((a, f) => a + f.properties.count, 0));
+      renderList(shown.slice(0, listN), only || specOn() ? 0 : feats.reduce((a, f) => a + f.properties.count, 0));
       if (!picked) sheet.scrollTop = 0;
       return;
     }
     hint(Date.now() < abroadUntil ? t("abroad") : "");
     if (cat === "stay" && layer === "stay") rows = rows.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
+    rows = specRows(rows);
     const o = origin(), box = viewBox(0);
     const all = [];
     // 행사는 전국에 몇십 건뿐이라 화면 안에 없으면 가까운 순으로 전국 것을 보여 준다(빈 화면 방지)
@@ -1065,6 +1069,7 @@
       let more = await rowsNear(layer, [c0.lat, c0.lng]);
       if (my !== seq) return;
       if (cat === "stay" && layer === "stay") more = more.filter((r) => ((r[6] || {}).t === "homestay") === stayHome);
+      more = specRows(more);
       // 지금 보는 자리에서 가까운 순(적히는 거리는 내 위치 기준)
       const off = (p) => distM([c0.lat, c0.lng], [p.lat, p.lon]);
       near = openFirst(onlyOpen(more.map((r) => place(c, r, o)).sort((a, b) => off(a) - off(b))));
@@ -1307,6 +1312,7 @@
       document.getElementById("stayToggle").onclick = () => { stayHome = !stayHome; refresh(); };
     } else box.hidden = true;
     drawOpenBtn();
+    drawSpecBtn();
     drawFindBtn();
     fitHead();
     ul.innerHTML = "";
@@ -1377,6 +1383,57 @@
     b.setAttribute("aria-pressed", String(openOnly));
   }
   document.getElementById("openBtn").addEventListener("click", () => { openOnly = !openOnly; drawOpenBtn(); sheet.scrollTop = 0; refresh(); });
+
+  // ---------- 병원 진료 과목 고르기(12/31 사장님 '추천대로': 단추 하나를 누르면 아홉 칸) ----------
+  const SPECS = [["all", "✚"], ["dental", "🦷", /치과|구강|치주/], ["skin", "🧴", /^피부과$/], ["internal", "🩺", /^내과$/], ["ent", "👂", /^이비인후과$/],
+    ["ortho", "🦴", /^정형외과$/], ["eye", "👁️", /^안과$/], ["child", "🧒", /^소아청소년과$/], ["kmed", "🌿", /^(한의|한방|침구|사상)/]];
+  // [단추 이름, 전체, 치과, 피부과, 내과, 이비인후과, 정형외과, 안과, 소아과, 한의원]
+  const SPEC_NAMES = {
+    en: ["Specialty", "All", "Dental", "Skin", "Internal", "ENT", "Orthopedics", "Eye", "Children", "Korean medicine"],
+    ja: ["診療科", "すべて", "歯科", "皮膚科", "内科", "耳鼻科", "整形外科", "眼科", "小児科", "韓方"],
+    "zh-CN": ["科室", "全部", "牙科", "皮肤科", "内科", "耳鼻喉", "骨科", "眼科", "儿科", "韩医"],
+    "zh-TW": ["科別", "全部", "牙科", "皮膚科", "內科", "耳鼻喉", "骨科", "眼科", "兒科", "韓醫"],
+    fr: ["Spécialité", "Tout", "Dentiste", "Peau", "Interne", "ORL", "Orthopédie", "Yeux", "Enfants", "Médecine coréenne"],
+    es: ["Especialidad", "Todo", "Dentista", "Piel", "Interna", "Otorrino", "Traumatología", "Ojos", "Niños", "Medicina coreana"],
+    pt: ["Especialidade", "Tudo", "Dentista", "Pele", "Clínica médica", "Otorrino", "Ortopedia", "Olhos", "Crianças", "Medicina coreana"],
+    de: ["Fachgebiet", "Alle", "Zahnarzt", "Haut", "Innere", "HNO", "Orthopädie", "Augen", "Kinder", "Koreanische Medizin"],
+    ru: ["Профиль", "Все", "Стоматолог", "Кожа", "Терапевт", "ЛОР", "Ортопед", "Глаза", "Дети", "Корейская медицина"],
+    ko: ["진료 과목", "전체", "치과", "피부과", "내과", "이비인후과", "정형외과", "안과", "소아과", "한의원"],
+  };
+  // 머리 단추에는 좁은 화면에서도 안 잘리는 짧은 말
+  const SPEC_SHORT = { fr: "Coréenne", es: "Coreana", pt: "Coreana", de: "Koreanisch", ru: "Корейская" };
+  let spec = ""; // 고른 과목(빈 값 = 전체). 병원 화면을 벗어나면 풀림
+  const specName = (i) => (SPEC_NAMES[lang] || SPEC_NAMES.en)[i];
+  const specOn = () => cat === "medical" && !!spec;
+  // 과목 정보가 없는 병원은 '전체'에서만 보임
+  function specRows(rows) {
+    if (!specOn()) return rows;
+    const re = SPECS.find((x) => x[0] === spec)[2];
+    return rows.filter((r) => rowDepts(r).some((d) => re.test(d)));
+  }
+  function drawSpecBtn() {
+    const b = document.getElementById("specBtn");
+    b.hidden = cat !== "medical";
+    b.textContent = (spec ? (spec === "kmed" && SPEC_SHORT[lang]) || specName(1 + SPECS.findIndex((x) => x[0] === spec)) : specName(0)) + " ▾";
+    b.classList.toggle("on", !!spec);
+  }
+  const closeSpec = () => { document.getElementById("spec").hidden = true; };
+  document.getElementById("specBtn").addEventListener("click", () => {
+    document.getElementById("specList").innerHTML = `<h2>${esc(specName(0))}</h2><div class="menu-grid spec-grid">${SPECS.map(([k, icon], i) =>
+      `<button type="button" data-spec="${k}" aria-pressed="${(spec || "all") === k}"><span aria-hidden="true">${icon}</span>${esc(specName(i + 1))}</button>`).join("")}</div>
+      <button type="button" class="btn" id="specClose">${esc(t("close"))}</button>`;
+    document.getElementById("spec").hidden = false;
+  });
+  document.getElementById("spec").addEventListener("click", (e) => {
+    if (e.target.id === "spec" || e.target.closest("#specClose")) { closeSpec(); return; }
+    const b = e.target.closest("[data-spec]");
+    if (!b) return;
+    spec = b.dataset.spec === "all" ? "" : b.dataset.spec;
+    closeSpec();
+    drawSpecBtn();
+    document.getElementById("sheet").scrollTop = 0;
+    refresh();
+  });
 
   // ---------- 돋보기(12/29 사장님 '가'): 이름을 알고 찾는 숙소·대사관·볼거리에만 ----------
   const FIND_CATS = ["stay", "embassy", "events", "museum"];
@@ -2197,7 +2254,7 @@
     // 뒤로가기: 검색 중이면 검색만 닫음(종료 확인 창보다 먼저)
     // 뒤로가기 공통 v4.1: 위에 뜬 창(택시 카드·부탁 카드·장소 상세)을 위에서부터 하나만 닫는다
     window.ggCloseTop = () => {
-      for (const id of ["driver", "phrases", "detail", "menu"]) {
+      for (const id of ["driver", "phrases", "detail", "menu", "spec"]) {
         const el = document.getElementById(id);
         if (el && !el.hidden) { if (id === "detail") closeDetail(); else el.hidden = true; return true; }
       }
@@ -2218,7 +2275,7 @@
       // 12/23: 기록 수를 '열려 있는 것의 수'에 맞춘다. 창이 잇달아 닫히고 열릴 때 history.back()이 뒤늦게 실행돼
       // 새 창의 기록이 지워지고, 다음 뒤로가기에서 앱 밖으로 나가던 오류를 막는다(저장한 곳 → 상세 → 뒤로)
       const depth = () => (history.state && history.state.knmOv) || 0; // 지금 서 있는 기록의 깊이
-      const want = () => ["driver", "phrases", "detail", "menu"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (searchOpen ? 1 : 0) + (listUp && !(searchOpen && !upBeforeSearch) ? 1 : 0);
+      const want = () => ["driver", "phrases", "detail", "menu", "spec"].filter((id) => { const el = document.getElementById(id); return el && !el.hidden; }).length + (searchOpen ? 1 : 0) + (listUp && !(searchOpen && !upBeforeSearch) ? 1 : 0);
       let busy = 0, last = 0, tm = 0; // busy: 우리가 부른 이동이 끝나기를 기다리는 중
       const sync = () => {
         if (busy) return;
@@ -2230,7 +2287,7 @@
       const later = () => { clearTimeout(tm); tm = setTimeout(sync, 0); };
       if (depth()) history.replaceState(null, ""); // 창이 열린 채 새로 고친 경우
       const mo = new MutationObserver(later);
-      ["detail", "phrases", "driver"].forEach((id) => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ["hidden"] }); });
+      ["detail", "phrases", "driver", "spec"].forEach((id) => { const el = document.getElementById(id); if (el) mo.observe(el, { attributes: true, attributeFilter: ["hidden"] }); });
       mo.observe(document.getElementById("findBtn"), { attributes: true, attributeFilter: ["aria-expanded"] });
       mo.observe(document.getElementById("listToggle"), { attributes: true, attributeFilter: ["aria-expanded"] });
       window.addEventListener("popstate", () => {
