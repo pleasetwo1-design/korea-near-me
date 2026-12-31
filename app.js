@@ -561,6 +561,8 @@
   function medicalName(ko, roman) {
     const big = BIG_HOSPITAL.find(([re]) => re.test(ko.replace(/\s/g, "")));
     if (big) return big[1];
+    const lee = ko.replace(/\s|\([^)]*\)/g, "").match(/^이(치과|한|내과|안과|외과)?(의원|병원)$/); // 'I'가 아니라 Lee
+    if (lee) return ["Lee", { 치과: "Dental", 한: "Korean Medicine", 내과: "Internal Medicine", 안과: "Eye", 외과: "Surgery" }[lee[1]], lee[2] === "병원" ? "Hospital" : "Clinic"].filter(Boolean).join(" ");
     let name = ko.replace(/\s*\([^)]*\)\s*$/, "").trim();
     // 지점 이름이 붙은 곳: "○○의원 강남점" → "… Clinic, Gangnam branch"
     const br = name.match(/^(.*?(의원|병원))\s*([가-힣A-Za-z0-9]{1,12}?)(본)?점$/);
@@ -622,6 +624,8 @@
       if (/구청(지하철)?역/.test(ko)) v = v.replace(/gucheong ?(jihacheor)?(yeok| Station)/i, "-gu Office Station");
       if (ko.includes("고속터미널역")) v = v.replace(/gosokteomineol ?(yeok| Station)/i, "Express Bus Terminal Station");
       if (ko.includes("동대문역사문화공원역")) v = v.replace(/dongdaemunyeoksamunhwagongwon ?(yeok| Station)/i, "Dongdaemun History & Culture Park Station");
+      if (/(^|[^가-힣])이대역|이화여대(입구)?역/.test(ko)) v = v.replace(/\b(idae|ihwayeodae(ipgu)?) ?(yeok|Station)/i, "Ewha Womans Univ. Station");
+      if (/숙대입구역|숙명여대(입구)?역/.test(ko)) v = v.replace(/\b(sukdaeipgu|sungmyeongyeodae(ipgu)?) ?(yeok|Station)/i, "Sookmyung Women's Univ. Station");
       if (ko.includes("화장실")) v = v.replace(/\s*gongjunghwajangsil/i, " Public Toilet").replace(/\s*hwajangsil/i, " Toilet").replace(/Toilet( Toilet)+/, "Toilet"); // '공중화장실화장실'
       v = v.trim();
       r[3] = v.charAt(0).toUpperCase() + v.slice(1);
@@ -651,10 +655,17 @@
   }
   // 여행자와 상관없는 것(직원·학생 교육, 영화 상영, 학교 등을 돌아다니는 공연, 이름이 한 글자)은 뺀다
   const forVisitor = (r) => !/정기교육|보수교육|직무교육|산업안전|영화\s*상영|학교\s*연계|찾아가는/.test(r[2]) && (r[6] || {}).ds !== "교육" && r[2].trim().length > 1;
+  // 같은 이름·같은 날짜·가까운 곳은 한 행사: 장소 설명이 더 자세한 것만 남김(12/31 점검: 수성빛예술제가 두 번)
+  const oneEach = (list) => list.reduce((out, r) => {
+    const same = (o) => o[2].replace(/\s/g, "") === r[2].replace(/\s/g, "") && o[6].s === r[6].s && o[6].e === r[6].e && distM([o[0], o[1]], [r[0], r[1]]) < 20000;
+    const i = out.findIndex(same);
+    if (i < 0) out.push(r); else if ((r[6].pl || "").length > (out[i][6].pl || "").length) out[i] = r;
+    return out;
+  }, []);
   function loadEvents() {
     if (!events) {
       events = getJson("data/events.json", { cache: "no-cache" }, { items: [] })
-        .then((d) => (events = (d.items || []).filter(forVisitor)), () => { netFail++; events = null; return []; });
+        .then((d) => (events = oneEach((d.items || []).filter(forVisitor))), () => { netFail++; events = null; return []; });
     }
     return Promise.resolve(events);
   }
@@ -847,7 +858,8 @@
     if (norm(r[2]).includes(q) || norm(r[3]).includes(q) || norm(r[4]).includes(q)) return true;
     const nm = r[6] && r[6].nm;
     if (nm && Object.values(nm).some((v) => norm(v).includes(q))) return true;
-    return !!fq && fold(norm(r[3])).includes(fq);
+    // 소리 맞춤은 고유 이름에만: 'Gimgihong Dental'의 'hong de'가 hongdae에 걸리지 않게
+    return !!fq && fold(norm(String(r[3] || "").replace(/(^|\s)(Orthodontic|Prosthodontic|Periodontic|Conservative|Pediatric|Dental|Korean Medicine|Internal Medicine|Nursing|Dermatology|Clinic|Hospital|Pharmacy)\b.*$/, ""))).includes(fq);
   }
   // 진료 과목으로도 찾기(12/31 손님 점검: 'dentist'가 0곳). 화면 말·영어의 과목 이름과 사람들이 흔히 쓰는 말
   const DEPT_WORDS = {
@@ -927,7 +939,10 @@
     }
     if (layer === "stay") found = found.filter((r) => (((r[6] || {}).t === "homestay") === stayHome));
     const o = origin();
-    shown = found.map((r) => place(c, r, o)).sort((a, b) => a.d - b.d);
+    // 글자 그대로 맞는 곳을 소리만 비슷한 곳보다 먼저('hongdae'에 홍택원이 앞서지 않게), 그 안에서는 가까운 순
+    const plain = q.map(([w]) => [w, ""]);
+    plain.whole = q.whole; plain.fwhole = "";
+    shown = found.map((r) => Object.assign(place(c, r, o), { loose: hit(plain, r) ? 0 : 1 })).sort((a, b) => a.loose - b.loose || a.d - b.d);
     // 같은 자리에 이름만 다른 중복(호텔롯데 / (주)호텔롯데)은 하나만: 영어 이름처럼 보이는 쪽을 남김
     const eng = (p) => (/[A-Z].*[A-Z]|\s/.test(p.r || "") ? 1 : 0) - (/^\(주\)|주식회사/.test(p.n) ? 1 : 0);
     const best = new Map();
@@ -1079,6 +1094,7 @@
   const hasHours = () => HOURS_CATS.includes(cat);
   function stateTag(p) {
     if (p.st.o === false && p.x && p.x.er) return `<span class="er-tag">🚑 ${esc(t("er_only"))}</span>`; // 외래는 닫혔지만 응급실이 있는 병원(법무 12/23: 외래가 닫힌 것을 꼭 적음)
+    if (p.st.o !== false && p.x && p.x.er && isNight()) return `<span class="er-tag">🚑 ${esc(t("has_er"))}</span>`; // 위에 올린 까닭이 보이게
     if (p.st.o === false) return `<span class="shut-tag">${esc(t(p.st.today === "" && p.x && p.x.cl ? "closed_today" : "closed_now"))}</span>`;
     if (p.st.left !== null && p.st.left <= SOON) return `<span class="soon-tag">${esc(t("closes_in").replace("{n}", p.st.left))}</span>`;
     return "";
@@ -1099,7 +1115,11 @@
     return list.filter((p) => p.st.o !== null && !p.shut);
   }
   // 문 닫은 곳은 뒤로(가까운 순서는 그대로). 12/30 점검: 닫은 약국이 연 곳 사이에 섞여 있었음
-  const openFirst = (list) => (hasHours() ? list.filter((p) => !p.shut).concat(list.filter((p) => p.shut)) : list);
+  // 밤(20시~8시)의 병원 목록은 응급실 있는 곳, 지금 연 곳, 시간 모르는 곳, 닫은 곳 순서(12/31 점검). 같은 묶음 안은 가까운 순
+  const isNight = () => { const h = new Date(Date.now() + 9 * 3600e3).getUTCHours(); return h >= 20 || h < 8; };
+  const nightRank = (p) => (p.x.er ? 0 : p.st.o === true ? 1 : p.shut ? 3 : 2);
+  const openFirst = (list) => (cat === "medical" && isNight() ? list.slice().sort((a, b) => nightRank(a) - nightRank(b))
+    : hasHours() ? list.filter((p) => !p.shut).concat(list.filter((p) => p.shut)) : list);
   function drawPlaces() {
     setSrc("places", { type: "FeatureCollection", features: shown.map((p) => ({
       type: "Feature", geometry: { type: "Point", coordinates: [p.lon, p.lat] }, properties: { i: p.i, m: pinImage(p) } })) });
@@ -1232,12 +1252,27 @@
       return d.toLocaleDateString(lang, year ? { year: "numeric", month: "short", day: "numeric" } : { month: "short", day: "numeric" });
     } catch (e) { return iso; }
   }
-  function eventWhen(x) {
+  // 2주 넘게 이어지는 행사 가운데 이름·설명에 요일이 적힌 것은 그 요일에만 열림(서초금요음악회)
+  function eventDays(p) {
+    const x = p.x;
+    if (Date.parse(x.e) - Date.parse(x.s) <= 14 * 864e5) return [];
+    const text = p.n + " " + (x.ds || "");
+    const days = (text.match(/[일월화수목금토](?=요일|요음악|요민속|요공연|요콘서트|요마당|요장터|요상설|요시장)/g) || []).map((d) => "일월화수목금토".indexOf(d));
+    if (/주말/.test(text)) days.push(6, 0);
+    return [...new Set(days)];
+  }
+  function eventWhen(p) {
+    const x = p.x;
     const today = kstDay(), now = today.slice(0, 4);
     const year = x.s.slice(0, 4) !== now || x.e.slice(0, 4) !== now; // 해가 걸치거나 올해가 아니면 해를 붙임
     const range = x.s === x.e ? fmtDate(x.s, year) : fmtDate(x.s, year) + " – " + fmtDate(x.e, year);
-    const on = x.s <= today && today <= x.e;
-    return { range, on };
+    const k = new Date(Date.now() + 9 * 3600e3), days = eventDays(p);
+    const hm = k.toISOString().slice(11, 16);
+    const timed = /^\d\d:\d\d$/.test(x.t1 || "") && /^\d\d:\d\d$/.test(x.t2 || "") && x.t1 < x.t2;
+    // '지금 하는 중'은 날짜·요일·시간이 모두 맞을 때만
+    const on = x.s <= today && today <= x.e && (!days.length || days.includes(k.getUTCDay())) && (!timed || (x.t1 <= hm && hm < x.t2));
+    const names = days.map((d) => new Date(2026, 11, 27 + d).toLocaleDateString(lang, { weekday: "short" })); // 12/27은 일요일
+    return { range: names.length ? range + " · " + names.join(", ") : range, on };
   }
 
   // ---------- 목록 ----------
@@ -1285,7 +1320,7 @@
       }
       let badge = "";
       if (cat === "events") {
-        const w = eventWhen(p.x);
+        const w = eventWhen(p);
         sub = w.range + " · " + (area(p.a) || p.x.pl || p.a);
         if (w.on) badge = `<span class="now">${esc(t("now_on"))}</span>`;
       }
@@ -1553,7 +1588,7 @@
       if (x.fee) extra += row(t("fee"), x.fee === "0" ? esc(t("free")) : esc(x.fee) + "₩");
       if (x.rd) extra += row(t("record_date"), esc(x.rd));
     } else if (p.cat.id === "events") {
-      const w = eventWhen(x);
+      const w = eventWhen(p);
       extra += row(t("dates"), esc(w.range) + (w.on ? ` <span class="now">${esc(t("now_on"))}</span>` : ""));
       if (x.t1) extra += row(t("time"), esc(x.t1 + (x.t2 ? " – " + x.t2 : "")));
       if (x.pl) extra += row(t("place"), esc(x.pl));
