@@ -538,6 +538,7 @@
     return rows;
   }
   // 병원 영어 이름(12/31 손님 점검): 끝의 종류 말은 영어로, 앞의 이름은 로마자 그대로(영어에서 온 말만 영어). 모양이 안 맞으면 손대지 않음
+  const DENTAL = [["치과교정과", "chigwagyojeonggwa", "Orthodontic"], ["치과보철과", "chigwabocheolgwa", "Prosthodontic"], ["치과보존과", "chigwabojongwa", "Conservative"], ["치주과", "chijugwa", "Periodontic"], ["소아치과", "soachigwa", "Pediatric"], ["구강악안면외과", "gugang[a-z]{0,3}myeonoegwa", "Oral Surgery"]];
   const KINDS = [["정형외과", "jeonghyeongoegwa", "Orthopedic"], ["성형외과", "seonghyeongoegwa", "Plastic Surgery"], ["신경외과", "singyeongoegwa", "Neurosurgery"], ["흉부외과", "hyungbuoegwa", "Chest Surgery"], ["항문외과", "hangmunoegwa", "Colorectal"],
     ["이비인후과", "ibiinhugwa", "ENT"], ["소아청소년과", "soacheongsonyeongwa", "Pediatric"], ["소아과", "soagwa", "Pediatric"], ["정신건강의학과", "jeongsingeonganguihakgwa", "Psychiatry"], ["마취통증의학과", "machwitongjeunguihakgwa", "Pain"], ["재활의학과", "jaehwar?uihakgwa", "Rehabilitation"],
     ["가정의학과", "gajeonguihakgwa", "Family Medicine"], ["영상의학과", "[yr]?eongsanguihakgwa", "Radiology"], ["비뇨의학과", "binyouihakgwa", "Urology"], ["비뇨기과", "binyogigwa", "Urology"], ["산부인과", "sanbuingwa", "OB-GYN"], ["신경과", "singyeonggwa", "Neurology"], ["피부과", "pibugwa", "Dermatology"], ["내과", "[nl]aegwa", "Internal Medicine"], ["외과", "oegwa", "Surgery"], ["안과", "angwa", "Eye"]];
@@ -552,12 +553,42 @@
     return roman.replace(/[^aeiouwy\s0-9]+$/i, "") + (j ? FINAL[j] : "");
   }
   function medicalName(ko, roman) {
-    const name = ko.replace(/\s*\([^)]*\)\s*$/, "").trim();
+    let name = ko.replace(/\s*\([^)]*\)\s*$/, "").trim();
+    // 지점 이름이 붙은 곳: "○○의원 강남점" → "… Clinic, Gangnam branch"
+    const br = name.match(/^(.*?(의원|병원))\s*([가-힣A-Za-z0-9]{1,12}?)(본)?점$/);
+    if (br) {
+      const m = roman.match(/^(.*?)\s*(?:uiwon|byeongwon)\s*(.+?)(bon)?\s*jeom$/i);
+      if (!m) return roman;
+      let head = m[1];
+      if (br[1].endsWith("치과의원") || br[1].endsWith("치과병원")) head = head.replace(/\s*chigwa$/i, "");
+      if (br[1].endsWith("한의원")) head = head.replace(/\s*han$/i, "");
+      const base = BASE_KIND.find(([k]) => br[1].endsWith(k));
+      head = fixFinal(head, br[1].slice(0, -base[0].length).trim());
+      const out = medicalName(br[1], head);
+      if (out === head) return roman;
+      return out + ", " + cap(m[2].trim()) + (br[4] ? " main" : "") + " branch";
+    }
+    // 앞에 붙은 법인·재단 이름은 영어에서 뺌(한글 이름은 그대로 함께 보임)
+    const corp = name.match(/^.*재단(법인)?\s*((부설|부속)\s*)?(?=.{2,}(의원|병원)$)/) || name.match(/^(의료법인|재단법인|사회복지법인|학교법인)\s+(?=\S{2,}(의원|병원)$)/);
+    if (corp) {
+      const cut = roman.replace(/^.*jaedan(beobin)?\s*/i, "").replace(/^(buseol|busok)\s*/i, "").replace(/^(uiryo|sahoebokji|hakgyo)beobin\s+/i, "").trim();
+      if (cut !== roman && cut.length >= 2) { name = name.slice(corp[0].length).trim(); roman = cap(cut); }
+    }
     const base = BASE_KIND.find(([k]) => name.endsWith(k));
     let stemKo = base ? name.slice(0, -base[0].length) : name, stem = roman, label = base ? base[1] : "";
     stemKo = stemKo.trim(); // "○○ 정형외과 의원"처럼 띄어 쓴 이름
-    const kind = KINDS.find(([k]) => stemKo.endsWith(k));
-    if (kind) {
+    const dental = base && /^치과/.test(base[0]) ? DENTAL.filter(([k, r]) => stemKo.endsWith(k) && new RegExp(r + "$", "i").test(roman)) : [];
+    const kind = dental.length ? null : KINDS.find(([k]) => stemKo.endsWith(k));
+    if (dental.length) {
+      let more = true;
+      const used = [];
+      while (more) {
+        const d = DENTAL.find(([k, r]) => stemKo.endsWith(k) && new RegExp("\\s*" + r + "$", "i").test(stem));
+        more = !!d;
+        if (d) { used.push(d[2]); stemKo = stemKo.slice(0, -d[0].length).trim(); stem = fixFinal(stem.replace(new RegExp("\\s*" + d[1] + "$", "i"), ""), stemKo); }
+      }
+      if (used.length === 1) label = used[0] + " " + label;
+    } else if (kind) {
       const re = new RegExp("\\s*" + kind[1] + "$", "i");
       if (!re.test(roman)) return roman;
       stemKo = stemKo.slice(0, -kind[0].length);
@@ -813,7 +844,7 @@
   const DEPT_WORDS = {
     "치과": "dentist dental teeth tooth toothache dentiste dent dentista dente diente muelas zahnarzt zahn стоматолог зубной зуб 歯医者 はいしゃ 歯科 牙医 牙醫 牙科 看牙 牙痛",
     "피부과": "dermatologist derma skin dermatologue dermato peau dermatólogo piel dermatologista pele hautarzt haut дерматолог кожный 皮膚科 ひふか 皮肤科 皮肤 皮膚",
-    "내과": "internist internal stomach fever généraliste internista clínico hausarzt терапевт ないか 内科 內科",
+    "내과": "doctor docteur médecin médico arzt врач 医者 医生 醫生 internist internal stomach fever généraliste internista clínico hausarzt терапевт ないか 内科 內科",
     "이비인후과": "ent ear nose throat orl oreille otorrino garganta hno ohrenarzt лор отоларинголог 耳鼻科 耳鼻 じびか 耳鼻喉",
     "안과": "eye ophthalmologist optician ophtalmo yeux oculista oftalmólogo oftalmologista ojos olhos augenarzt augen окулист офтальмолог глазной 目医者 がんか 眼科",
     "산부인과": "gynecologist gynaecologist gyno obgyn gynecology gynéco gynécologue ginecólogo ginecologista frauenarzt гинеколог 婦人科 さんふじんか 妇科 婦科",
@@ -822,8 +853,9 @@
     "성형외과": "plastic cosmetic esthétique estética schönheitschirurg пластический 美容外科 美容整形 整容",
     "정신건강의학과": "psychiatrist psychiatry mental psychiatre psiquiatra psychiater психиатр 心療内科 せいしんか 精神 身心科",
     "비뇨의학과": "urologist urology urologue urólogo urologista urologe уролог ひにょうきか 泌尿",
-    "가정의학과": "family",
-    "한의": "acupuncture oriental 韓方 韩医 韓醫 中医 中醫",
+    "가정의학과": "family doctor docteur médecin médico arzt врач 医者 医生 醫生",
+    "재활의학과": "physicaltherapy physiotherapy physiotherapist rehab rehabilitation kinésithérapie fisioterapia physiotherapie физиотерапия реабилитация リハビリ 理学療法 物理治疗 物理治療 康复 復健",
+    "한의": "acupuncture oriental 韓医院 韓医 韩医院 韓醫院 漢方 韓方 韩医 韓醫 中医 中醫",
   };
   // 찾는 말이 과목 이름(화면 말·영어)이나 흔히 쓰는 말이면 그 과목들. 'internal medicine'이 '한방내과'에 걸리지 않게 이름 앞머리로 맞춤
   const deptQueryCache = {};
