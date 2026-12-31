@@ -1261,6 +1261,10 @@
     if (/주말/.test(text)) days.push(6, 0);
     return [...new Set(days)];
   }
+  function todayWord() {
+    try { const w = new Intl.RelativeTimeFormat(lang, { numeric: "auto" }).format(0, "day"); return w.charAt(0).toLocaleUpperCase(lang) + w.slice(1); }
+    catch (e) { return t("now_on"); }
+  }
   function eventWhen(p) {
     const x = p.x;
     const today = kstDay(), now = today.slice(0, 4);
@@ -1272,7 +1276,9 @@
     // '지금 하는 중'은 날짜·요일·시간이 모두 맞을 때만
     const on = x.s <= today && today <= x.e && (!days.length || days.includes(k.getUTCDay())) && (!timed || (x.t1 <= hm && hm < x.t2));
     const names = days.map((d) => new Date(2026, 11, 27 + d).toLocaleDateString(lang, { weekday: "short" })); // 12/27은 일요일
-    return { range: names.length ? range + " · " + names.join(", ") : range, on };
+    // 시간이 자료에 없으면 '지금 하는 중'이라 하지 않고 '오늘'이라고만
+    const label = timed ? t("now_on") : todayWord();
+    return { range: names.length ? range + " · " + names.join(", ") : range, on, label };
   }
 
   // ---------- 목록 ----------
@@ -1322,7 +1328,7 @@
       if (cat === "events") {
         const w = eventWhen(p);
         sub = w.range + " · " + (area(p.a) || p.x.pl || p.a);
-        if (w.on) badge = `<span class="now">${esc(t("now_on"))}</span>`;
+        if (w.on) badge = `<span class="now">${esc(w.label)}</span>`;
       }
       // 박물관은 요일별 자료가 없어도 운영 시간은 있다. 시간을 보여 주고 쉬는 날은 상세에서 보게 한다
       if (cat === "museum" && p.st.o === null && p.x.hw) sub = p.x.hw + " · " + t("see_details") + " · " + sub;
@@ -1331,9 +1337,11 @@
       li.dataset.i = p.i;
       if (p.shut) li.classList.add("shut");
       if (picked && pickKey(picked) === pickKey(p)) li.classList.add("on");
-      badge = `<span class="st">${stateTag(p)}</span>` + badge;
+      // 응급실 딱지는 이름 줄 밖에(320폭에서 이름을 가리지 않게)
+      const tag = `<span class="st">${stateTag(p)}</span>`, apart = tag.includes("er-tag");
+      if (!apart) badge = tag + badge;
       li.innerHTML = `<span class="num">${catIcon(cat)}</span>
-        <div class="li-main"><div class="li-name${isRoman(p) ? " two" : ""}">${badge}${esc(title(p))}</div>${koLine(p)}<div class="li-sub">${PIN_SVG}${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
+        <div class="li-main">${apart ? tag : ""}<div class="li-name${isRoman(p) ? " two" : ""}">${badge}${esc(title(p))}</div>${koLine(p)}<div class="li-sub">${PIN_SVG}${esc(sub)}</div>${depts ? `<div class="li-dept">🩺 ${esc(depts)}</div>` : ""}</div>
         <span class="li-dist">${showDist(p.d)}</span>`;
       li.addEventListener("click", () => { select(p); openDetail(p); });
       ul.appendChild(li);
@@ -1589,7 +1597,7 @@
       if (x.rd) extra += row(t("record_date"), esc(x.rd));
     } else if (p.cat.id === "events") {
       const w = eventWhen(p);
-      extra += row(t("dates"), esc(w.range) + (w.on ? ` <span class="now">${esc(t("now_on"))}</span>` : ""));
+      extra += row(t("dates"), esc(w.range) + (w.on ? ` <span class="now">${esc(w.label)}</span>` : ""));
       if (x.t1) extra += row(t("time"), esc(x.t1 + (x.t2 ? " – " + x.t2 : "")));
       if (x.pl) extra += row(t("place"), esc(x.pl));
       if (x.fee) extra += row(t("fee"), x.fee === "무료" && lang !== "ko" ? esc(t("free")) : esc(x.fee));
