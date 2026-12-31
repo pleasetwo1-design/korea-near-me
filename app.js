@@ -443,14 +443,18 @@
     for (let i = 0; i < Math.min(keys.length, 200) && rows.filter(use).length < PAGE;) {
       const ring = keys[i][1], part = [];
       while (i < keys.length && (keys[i][1] === ring || part.length < 9)) part.push(keys[i++][0]);
+      const f0 = netFail;
       rows = rows.concat(...await Promise.all(part.map((k) => loadTile(layer, k))));
+      if (netFail !== f0) break; // 끊겼으면 바깥 구역을 하나씩 더 기다리지 않는다
     }
     return rows;
   }
   // ---------- 못 받은 자료(12/29 점검 1) ----------
   // 인터넷이 끊겨 못 받은 것은 '0곳'으로 기억하지 않는다. 알리고, 연결되면 다시 받는다. 404는 원래 없는 파일
   let netFail = 0, netSeen = 0, netErr = false, netTimer = 0, netTry = 0;
-  const getJson = (url, opt, none) => fetch(url, opt).then((r) => {
+  // 연결이 멈춰 답이 없으면 20초 뒤 실패로 보고 '연결 안 됨'과 다시 시도 단추를 보여 준다
+  const limit = (opt) => (window.AbortSignal && AbortSignal.timeout ? Object.assign({ signal: AbortSignal.timeout(20000) }, opt) : opt);
+  const getJson = (url, opt, none) => fetch(url, limit(opt)).then((r) => {
     if (r.ok) return r.json();
     if (r.status === 404) return none;
     throw new Error("HTTP " + r.status);
@@ -660,7 +664,7 @@
     r[3] = n[0] + " Station" + (line ? " Line " + line : "") + (wc ? " Public Toilet" : "");
   }
   function addStationNames(rows) {
-    if (!stationNames) stationNames = fetch("data/names/stations.json").then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
+    if (!stationNames) stationNames = fetch("data/names/stations.json", limit({})).then((r) => (r.ok ? r.json() : Promise.reject(r.status)))
       .catch(() => { stationNames = null; return {}; });
     return stationNames.then((v) => { for (const r of rows) stationRow(r, v); return rows; });
   }
@@ -697,7 +701,7 @@
   function loadEvents() {
     if (!events) {
       // 축제 영문 이름(한국관광공사, 날짜·위치가 모두 맞은 것만). 못 받아도 축제는 한글 이름으로 보인다
-      const names = fetch("data/names/events.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+      const names = fetch("data/names/events.json", limit({ cache: "no-cache" })).then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
       events = Promise.all([getJson("data/events.json", { cache: "no-cache" }, { items: [] }), names])
         .then(([d, en]) => (events = oneEach((d.items || []).filter(forVisitor)).map((r) => {
           const off = en[r[2] + "|" + r[6].s + "|" + r[6].e];
@@ -1022,6 +1026,18 @@
     });
   }
 
+  // 새 종류·새 지역의 자료가 아직 안 왔으면 앞의 목록을 그 자리의 것처럼 두지 않는다(끊김·느린 연결)
+  let drawnCat = "", waitShow = 0;
+  function showWaiting() {
+    shown = [];
+    document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
+    document.getElementById("nearbyCount").textContent = "";
+    document.getElementById("stayBox").hidden = true;
+    document.getElementById("list").innerHTML = `<li class="empty">${esc(t("loading"))}</li>`;
+    setSrc("places", EMPTY);
+    setSrc("grid", EMPTY);
+    fitHead();
+  }
   // keep: 지도 핀만 채우고 보던 목록은 그대로 둔다(장소를 눌러 지도가 조금 옮겨졌을 때)
   async function refresh(keep) {
     const my = ++seq;
@@ -1036,6 +1052,12 @@
     atmNote.hidden = cat !== "atm";
     atmNote.textContent = cat === "atm" ? "💳 " + t("atm_foreign") : "";
     showUsd();
+    if (!keep) {
+      clearTimeout(waitShow);
+      if (drawnCat && drawnCat !== cat) showWaiting(); // 종류를 바꾸면 바로
+      // 지역을 옮긴 것은 조금 기다렸다가. '연결 안 됨'만 떠 있을 때(다시 받는 중)는 그대로 둔다
+      else waitShow = setTimeout(() => { if (my === seq && document.querySelector("#list li[data-i]")) showWaiting(); }, 1500);
+    }
     let layer = cat;
     if (cat === "stay" && stayHome && meta.layers.homestay) layer = "homestay";
     if (query) return searchRefresh(my, c, layer);
@@ -1331,6 +1353,8 @@
   function renderList(items, total, subset) {
     updateSavedBtn();
     const c = catById(cat);
+    clearTimeout(waitShow);
+    drawnCat = cat;
     document.getElementById("nearbyTitle").textContent = t("cat_" + cat);
     document.getElementById("nearbyCount").textContent = total && !netErr && !nearby && mapState === "ok" && !(farEvents && cat === "events") ? t("count_n").replace("{n}", total.toLocaleString()) : "";
     const ul = document.getElementById("list");
