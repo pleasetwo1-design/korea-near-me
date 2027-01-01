@@ -533,12 +533,13 @@
   // 와이파이: 같은 자리(약 12m)에 같은 이름('주변'만 붙은 것 포함)은 하나로. 괄호 속 층·관 이름이 다르면 그대로 둔다.
   // 원본 자료는 그대로 두고 화면에서만 합친다. '서울특별시 강동구 서울특별시 …'처럼 두 번 적힌 주소도 한 번만
   const TWICE = /^(\S+?(?:특별시|광역시|특별자치시|특별자치도|도))\s+(?:(\S+[시군구])\s+)?\1\s+(?:\2\s+)?/;
+  const TWICE_GU = /^(\S+(?:특별시|광역시|특별자치시|특별자치도|도)\s+)(\S+[시군구])(?:\s+\2)+\s+/; // 시·군·구만 두 번
   function mergeWifi(rows) {
     const byName = new Map(), out = [];
     const near = (a, b) => Math.hypot((a[0] - b[0]) * 111000, (a[1] - b[1]) * 88000) <= 12;
     const around = (r) => /\s*주변$/.test(r[2]);
     for (const r of rows) {
-      r[4] = String(r[4] || "").replace(TWICE, (m, a, b) => a + " " + (b ? b + " " : ""));
+      r[4] = String(r[4] || "").replace(TWICE, (m, a, b) => a + " " + (b ? b + " " : "")).replace(TWICE_GU, "$1$2 ");
       const key = r[2].replace(/\s*주변$/, "").replace(/\s/g, ""), same = byName.get(key) || byName.set(key, []).get(key);
       const i = same.find((j) => near(out[j], r));
       if (i === undefined) { same.push(out.length); out.push(r); continue; }
