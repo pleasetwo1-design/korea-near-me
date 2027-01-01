@@ -530,6 +530,25 @@
     for (const r of rows) { const k = keyOf(r), b = best.get(k); if (!b || (/\s/.test(r[3]) && !/\s/.test(b[3]))) best.set(k, r); }
     return rows.filter((r) => best.get(keyOf(r)) === r);
   }
+  // 와이파이: 같은 자리(약 12m)에 같은 이름('주변'만 붙은 것 포함)은 하나로. 괄호 속 층·관 이름이 다르면 그대로 둔다.
+  // 원본 자료는 그대로 두고 화면에서만 합친다. '서울특별시 강동구 서울특별시 …'처럼 두 번 적힌 주소도 한 번만
+  const TWICE = /^(\S+?(?:특별시|광역시|특별자치시|특별자치도|도))\s+(?:(\S+[시군구])\s+)?\1\s+(?:\2\s+)?/;
+  function mergeWifi(rows) {
+    const byName = new Map(), out = [];
+    const near = (a, b) => Math.hypot((a[0] - b[0]) * 111000, (a[1] - b[1]) * 88000) <= 12;
+    const around = (r) => /\s*주변$/.test(r[2]);
+    for (const r of rows) {
+      r[4] = String(r[4] || "").replace(TWICE, (m, a, b) => a + " " + (b ? b + " " : ""));
+      const key = r[2].replace(/\s*주변$/, "").replace(/\s/g, ""), same = byName.get(key) || byName.set(key, []).get(key);
+      const i = same.find((j) => near(out[j], r));
+      if (i === undefined) { same.push(out.length); out.push(r); continue; }
+      const a = out[i], keep = around(a) && !around(r) ? r : a, x = a[6] || {}, y = r[6] || {};
+      const ssid = [...new Set([x.ssid, y.ssid].join(",").split(",").map((v) => (v || "").trim()).filter(Boolean))].join(", ");
+      out[i] = keep.slice();
+      out[i][6] = Object.assign({}, keep[6], { c: (x.c || 1) + (y.c || 1), ssid });
+    }
+    return out;
+  }
   // 약국 영어 이름: '약국'은 Pharmacy, 이름 전체가 영어에서 온 말일 때만 그 영어로. 우리말 이름은 지어 옮기지 않고 로마자 그대로
   const LOAN = { 센터: "Center", 에이스: "Ace", 메디칼: "Medical", 메디컬: "Medical", 스타: "Star", 그린: "Green", 스마일: "Smile", 올리브: "Olive", 오렌지: "Orange", 비타민: "Vitamin", 레몬: "Lemon", 드림: "Dream", 플러스: "Plus", 프라자: "Plaza", 플라자: "Plaza", 굿모닝: "Good Morning", 스마트: "Smart", 해피: "Happy", 메가타운: "Megatown", 오케이: "OK", 도레미: "Doremi" };
   const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
@@ -672,7 +691,7 @@
     const id = layer + "/" + key;
     if (!tileCache[id]) {
       tileCache[id] = getJson("data/" + id + ".json", undefined, [])
-        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : layer === "stay" ? dedupeStay(rows) : layer === "pharmacy" ? pharmacyNames(rows) : layer === "medical" ? medicalNames(rows) : layer === "toilet" ? addStationNames(toiletNames(rows)) : rows))
+        .then((rows) => (layer === "museum" ? addMuseumNames(rows) : layer === "police" ? fixPolice(rows, key) : layer === "stay" ? dedupeStay(rows) : layer === "pharmacy" ? pharmacyNames(rows) : layer === "medical" ? medicalNames(rows) : layer === "toilet" ? addStationNames(toiletNames(rows)) : layer === "wifi" ? mergeWifi(rows) : rows))
         // 박물관 영문 이름·역 이름만 못 받았으면 이 칸은 기억하지 않고 다음에 다시 받는다
         .then((rows) => { if ((layer === "museum" && !museumNames) || (layer === "toilet" && !stationNames)) delete tileCache[id]; else tileCache[id] = rows; return rows; }, () => { netFail++; delete tileCache[id]; return []; });
     }
