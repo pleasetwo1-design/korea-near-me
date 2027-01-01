@@ -2076,6 +2076,7 @@
     }
     const keep = inBox(viewBox(0), p.lat, p.lon), zoom = gridMode || map.getZoom() < 13 ? 15 : map.getZoom();
     const move = () => {
+      placeLocate();
       const m = document.getElementById("map").getBoundingClientRect();
       const k = card.getBoundingClientRect();
       const top = { w: m.width, h: Math.min(m.bottom, k.top) - m.top }, left = { w: Math.min(m.right, k.left) - m.left, h: m.height };
@@ -2086,9 +2087,19 @@
     cardWatch = new ResizeObserver(move); // 창 높이가 나중에 바뀌어도(화장실 단추, 휴대폰 돌리기) 다시 맞춘다
     cardWatch.observe(card);
   }
+  // 휴대폰: 장소 창에 가리지 않게 '내 위치'를 창 바로 위(옆으로 눕히면 왼쪽)에 둔다
+  function placeLocate() {
+    const b = document.getElementById("locate"), c = document.getElementById("detailCard");
+    b.style.right = b.style.bottom = "";
+    if (!detailOpen() || innerWidth >= 900 || document.body.classList.contains("map-off")) return;
+    const m = b.parentElement.getBoundingClientRect();
+    if (innerHeight < 500 && innerWidth >= 600) b.style.right = Math.max(8, m.right - (innerWidth - c.offsetWidth) + 10) + "px";
+    else b.style.bottom = Math.max(10, m.bottom - (innerHeight - c.offsetHeight) + 10) + "px";
+  }
   function closeDetail() {
     if (cardWatch) { cardWatch.disconnect(); cardWatch = null; }
     document.getElementById("detail").hidden = true;
+    placeLocate();
     if (!before) return;
     const b = before;
     before = null;
@@ -2270,7 +2281,7 @@
       if (!done) { done = true; clearTimeout(guard); locFail(); }
     }, { enableHighAccuracy: true, timeout: 7000, maximumAge: 60000 });
   }
-  document.getElementById("locate").addEventListener("click", () => { sheet.scrollTop = 0; locate(); });
+  document.getElementById("locate").addEventListener("click", () => { sheet.scrollTop = 0; before = null; locate(); });
 
   // ---------- 목록 크게 보기(12/29 사장님 '가') ----------
   // 지도를 덮지 않는다. 목록은 화면의 절반까지만 커지고 지도는 늘 보인다(style.css body.list-big).
