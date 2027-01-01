@@ -826,8 +826,8 @@
       const p = shown[e.features[0].properties.i]; if (p) tapPin(p);
     });
     map.on("click", "picked-pin", () => { if (picked) { const p = picked; select(p); openDetail(p); } }); // 고른 핀을 한 번 더 누르면 상세
-    map.on("click", (e) => { // PC에서는 창을 띄운 채 다른 핀이나 목록을 바로 누를 수 있고, 빈 곳을 누르면 닫힌다
-      if (detailOpen() && !map.queryRenderedFeatures(e.point, { layers: ["places-one", "places-group", "grid-group", "picked-pin"] }).length) closeDetail();
+    map.on("click", (e) => { // PC에서는 빈 곳을 누르면 닫힌다. 휴대폰은 지도를 밀다가 닫히지 않게 ×로만(1/1 사장님)
+      if (wide.matches && detailOpen() && !map.queryRenderedFeatures(e.point, { layers: ["places-one", "places-group", "grid-group", "picked-pin"] }).length) closeDetail();
     });
     for (const id of ["places-group", "places-count", "places-one", "picked-pin", "grid-group", "grid-count"]) {
       map.on("mouseenter", id, () => { map.getCanvas().style.cursor = "pointer"; });
@@ -2095,7 +2095,11 @@
     map.jumpTo({ center: [b.center.lng, b.center.lat], zoom: b.zoom }, { pick: b.kept });
     if (map.blank) refresh();
   }
-  document.getElementById("detail").addEventListener("click", (e) => { if (e.target.id === "detail") closeDetail(); });
+  // 휴대폰: 창이 떠 있어도 지도는 밀고 키울 수 있다(1/1 사장님). 지도 밖(위 단추·목록)을 누르면 전처럼 창을 닫고 그 단추도 눌린다
+  document.addEventListener("click", (e) => {
+    if (!e.isTrusted || wide.matches || !detailOpen() || !e.target.isConnected || e.target.closest("#map, #locate, #hint, .detail, .driver")) return;
+    closeDetail();
+  }, true);
 
   // 예상 택시 요금(서울 중형 미터 요금, 2023.2.1 시행표 — 서울시 교통 누리집 news.seoul.go.kr/traffic/archives/1659, 12/22 재확인. 2026.3.16 서울시 자율주행 택시 보도의 4,800·5,800·6,700원과도 같음: 주간 1.6km 4,800원·131m당 100원, 22~23·02~04시 5,800·120, 23~02시 6,700·140).
   // 도로 거리는 직선의 1.3~1.7배로 어림(시간 요금·막힘 포함한 폭). 내 위치가 없거나 300m 미만·80km 넘으면 숨김.

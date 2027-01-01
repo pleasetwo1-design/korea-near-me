@@ -258,7 +258,8 @@ h1 { font-size: 17px; margin: 0; }
 .tl-thanks .btn { margin-left: auto; }
 
 /* 장소 안내 창(12/25): 뒤 지도를 어둡게 하지 않고, 누른 곳이 보이게 */
-#detail { background: none; }
+#detail { background: none; pointer-events: none; }  /* 창 밖은 지도가 그대로 눌리고 밀린다 */
+#detail .card { pointer-events: auto; }
 /* 흰 바탕(card)과 스크롤(card-in)을 나눔: 한 칸이 둘 다 하면 크롬에서 뒤 지도가 회색으로 비는 일이 있음 */
 #detail .card { position: relative; display: flex; flex-direction: column; padding: 0; overflow: hidden; box-shadow: 0 -4px 24px rgba(0,0,0,.28); }
 .card-in { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 18px 18px max(22px, env(safe-area-inset-bottom)); }
